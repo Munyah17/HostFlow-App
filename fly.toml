@@ -1,0 +1,40 @@
+# Fly.io configuration for the HostFlow background worker.
+# The web app stays on cPanel; this app runs ONLY bin/worker.php.
+#
+# One-time setup:
+#   fly launch --no-deploy --name hostflow-worker   (or edit app name below)
+#   fly secrets set DB_HOST=... DB_DATABASE=... DB_USERNAME=... DB_PASSWORD=... \
+#     APP_KEY=base64:... CRON_WEB_TOKEN=... \
+#     SMTP_HOST=... SMTP_USERNAME=... SMTP_PASSWORD=... \
+#     PAYNOW_INTEGRATION_ID=... PAYNOW_INTEGRATION_KEY=... \
+#     STRIPE_SECRET_KEY=... STRIPE_WEBHOOK_SECRET=... \
+#     WHATSAPP_ACCESS_TOKEN=... WHATSAPP_PHONE_NUMBER_ID=...
+#   fly deploy
+#
+# The worker needs the SAME .env values as the web app (it shares the database
+# and settings table). Settings stored in the DB (SMTP, Paynow, WhatsApp) are
+# read from the database, so only DB_* and APP_KEY are strictly required.
+
+app = "hostflow-worker"
+primary_region = "jnb"   # Johannesburg — closest to Zimbabwe
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  APP_ENV = "production"
+  APP_TIMEZONE = "Africa/Harare"
+
+# Always-on worker: no HTTP service, no public ports.
+# Fly keeps one machine running; the worker loops forever with a file lock.
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+
+# Optional: attach a small volume for storage/cache + storage/backups so the
+# worker can write logs/backups that the web app can also read (only useful if
+# the web app shares the same storage — on cPanel it does NOT, so backups made
+# by the worker stay on the worker's volume; use remote S3 backup storage instead).
+# [[mounts]]
+#   source = "worker_data"
+#   destination = "/app/storage"

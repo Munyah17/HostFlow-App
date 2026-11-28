@@ -1,6 +1,10 @@
+<?php
+$typeLabels = ['web' => 'web hosting', 'nodejs' => 'Node.js hosting', 'email' => 'email hosting', 'vps' => 'VPS'];
+$typeLabel = $typeLabels[$type] ?? 'hosting';
+?>
 <?= view('components.heading', [
     'title' => $title,
-    'subtitle' => count($services) . ' ' . ($type === 'email' ? 'email' : 'web hosting') . ' service(s)',
+    'subtitle' => count($services) . ' ' . $typeLabel . ' service(s)',
     'actions' => '<a class="btn primary" href="' . url('/client/order') . '">+ Order hosting</a>',
 ], null) ?>
 

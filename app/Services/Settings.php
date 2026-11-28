@@ -16,7 +16,7 @@ final class Settings
     private static ?array $cache = null;
 
     /** Keys whose values are always stored encrypted. */
-    public const SECRET_KEYS = ['smtp_password', 'paynow_integration_key', 'stripe_secret_key', 'stripe_webhook_secret'];
+    public const SECRET_KEYS = ['smtp_password', 'paynow_integration_key', 'stripe_secret_key', 'stripe_webhook_secret', 'backup_s3_secret', 'whatsapp_access_token', 'whatsapp_app_secret', 'groq_api_key', 'nivacity_api_key', 'nivacity_api_secret'];
 
     public const DEFAULTS = [
         // General / business
@@ -72,6 +72,44 @@ final class Settings
         'min_password_length' => '10',
         'ticket_categories' => 'General,Billing,Technical,Email,Domain',
         'default_country' => 'Zimbabwe',
+        // Worker / automation
+        'automation_interval_minutes' => '5',
+        // Backups
+        'backup_schedule_enabled' => '0',
+        'backup_schedule_frequency' => 'daily',
+        'backup_retention_count' => '15',
+        'backup_remote_enabled' => '0',
+        'backup_s3_endpoint' => '',
+        'backup_s3_bucket' => '',
+        'backup_s3_region' => 'us-east-1',
+        'backup_s3_key' => '',
+        'backup_s3_secret' => '',
+        'backup_s3_prefix' => 'hostflow-backups',
+        // WhatsApp (Meta Cloud API)
+        'whatsapp_enabled' => '0',
+        'whatsapp_phone_number_id' => '',
+        'whatsapp_access_token' => '',
+        'whatsapp_business_number' => '',
+        'whatsapp_bot_enabled' => '1',
+        'whatsapp_verify_token' => '',
+        'whatsapp_app_secret' => '',
+        // AI / VibeCoder
+        'ai_enabled' => '1',
+        'groq_api_key' => '',
+        'ai_free_daily_messages' => '30',
+        // Domain registrar (Nivacity API)
+        'domain_registrar' => 'manual',
+        'nivacity_api_url' => 'https://api.nivacity.com',
+        'nivacity_api_key' => '',
+        'nivacity_api_secret' => '',
+        'nivacity_reg_first' => '',
+        'nivacity_reg_last' => '',
+        'nivacity_reg_email' => '',
+        'nivacity_reg_phone' => '',
+        'nivacity_reg_address' => '',
+        'nivacity_reg_city' => '',
+        'nivacity_reg_country' => '',
+        'nivacity_reg_postal' => '',
     ];
 
     public static function get(string $key, mixed $default = null): mixed

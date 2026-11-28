@@ -24,6 +24,16 @@ final class ServiceController extends Controller
         return $this->listing('email', 'Email hosting');
     }
 
+    public function nodejs(): string
+    {
+        return $this->listing('nodejs', 'Node.js hosting');
+    }
+
+    public function vps(): string
+    {
+        return $this->listing('vps', 'VPS');
+    }
+
     private function listing(string $type, string $title): string
     {
         $q = (string) Request::query('q', '');
@@ -138,6 +148,18 @@ final class ServiceController extends Controller
     public function provision(int $id): never
     {
         $this->respond(ProvisioningService::provision($id, automated: false), '/hosting/view/' . $id);
+    }
+
+    /** Mark a VPS as provisioned with connection details (manual flow). */
+    public function vpsProvision(int $id): never
+    {
+        $this->respond(ProvisioningService::provisionVps($id, $_POST), '/hosting/view/' . $id);
+    }
+
+    /** Update VPS connection details (rotate password, change IP, etc.). */
+    public function vpsDetails(int $id): never
+    {
+        $this->respond(ProvisioningService::updateVpsDetails($id, $_POST), '/hosting/view/' . $id);
     }
 
     public function suspend(int $id): never

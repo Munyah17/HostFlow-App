@@ -45,12 +45,12 @@
     <div class="events">
       <?php foreach ($backups as $b): ?><div><b class="mono"><?= e($b['name']) ?></b><small><?= e(date('d M Y, H:i', (int) $b['time'])) ?> · <?= e(number_format($b['size'] / 1024, 0)) ?> KB</small></div><?php endforeach; ?>
     </div>
-    <p class="help">Backups stay on this server. Download copies off-server regularly via FTP or your hosting file manager.</p>
     <?php endif; ?>
+    <p class="help"><a href="<?= url('/backups') ?>">Open the backup manager</a> for downloads, remote copies, retention and service exports.</p>
 
-    <h4>Cron job</h4>
+    <h4>Automation</h4>
     <p class="small">Schedule HostFlow automation in cPanel → Cron Jobs, every 5 minutes:</p>
     <p class="mono small code-block">*/5 * * * * php -q <?= e(BASE_PATH . '/cron/run.php') ?></p>
-    <p class="small muted">Or via URL (only when CLI cron is unavailable): <span class="mono"><?= e($cronUrl) ?><?= $cronToken !== '' ? '?token=…' : '' ?></span></p>
+    <p class="small muted">Or run the always-on worker (Fly.io / VPS): <span class="mono">php bin/worker.php</span> — see docs/WORKER.md. The <a href="<?= url('/queue') ?>">job queue</a> shows what it is doing.</p>
   </div>
 </div>

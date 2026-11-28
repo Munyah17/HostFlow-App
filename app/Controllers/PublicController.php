@@ -15,6 +15,7 @@ use App\Services\Notifications\NotificationService;
 use App\Services\Payments\GatewayRegistry;
 use App\Services\PaymentService;
 use App\Services\Settings;
+use App\Services\UpdateService;
 
 final class PublicController extends Controller
 {
@@ -59,6 +60,9 @@ final class PublicController extends Controller
         if (!Settings::bool('allow_registration')) {
             abort(403);
         }
+        if (Auth::throttleExceeded('guest_order', 10, 60)) {
+            back_with_errors(['email' => 'Too many order attempts from your network. Please try again later.'], '/order/' . (int) $plan['id']);
+        }
         $back = '/order/' . (int) $plan['id'];
         $min = max(8, Settings::int('min_password_length'));
         $data = Request::only(['full_name', 'business_name', 'email', 'phone', 'country', 'domain', 'billing_cycle']);
@@ -85,6 +89,7 @@ final class PublicController extends Controller
         if (db()->fetchColumn("SELECT COUNT(*) FROM services WHERE domain = ? AND type = ? AND status NOT IN ('terminated','cancelled')", [$data['domain'], $plan['type']])) {
             back_with_errors(['domain' => 'A hosting service for ' . $data['domain'] . ' already exists.'], $back);
         }
+        Auth::recordThrottle('guest_order');
         [$customerId, $userId] = db()->transaction(function ($db) use ($data) {
             $cid = $db->insert('customers', [
                 'full_name' => $data['full_name'],
@@ -111,8 +116,8 @@ final class PublicController extends Controller
         try {
             $r = BillingService::createOrder($customerId, (int) $plan['id'], (string) $data['domain'], (string) $data['billing_cycle']);
         } catch (\Throwable $e) {
-            Logger::error('Public order failed after account creation: ' . $e->getMessage(), ['email' => $data['email']], 'billing');
-            flash('warning', 'Your account was created but the order could not be completed: ' . $e->getMessage() . ' Please sign in and try again.');
+            Logger::error('Public order failed after account creation: ' . $e->getMessage(), ['customer_id' => $customerId], 'billing');
+            flash('warning', 'Your account was created but the order could not be completed. Please sign in and try again, or contact support.');
             redirect('/login');
         }
         $user = db()->fetch('SELECT * FROM users WHERE id = ?', [$userId]);
@@ -175,6 +180,35 @@ final class PublicController extends Controller
             return 'Error';
         }
         return 'OK';
+    }
+
+    /**
+     * CI/CD deploy hook — called by GitHub Actions after files are deployed.
+     * Authenticated with X-Deploy-Token (DEPLOY_HOOK_TOKEN in .env). Runs pending
+     * database migrations (with an automatic backup first) and returns JSON.
+     */
+    public function deployHook(): never
+    {
+        $token = (string) \App\Core\Env::get('DEPLOY_HOOK_TOKEN', '');
+        $provided = (string) ($_SERVER['HTTP_X_DEPLOY_TOKEN'] ?? '');
+        if ($token === '' || strlen($token) < 24 || !hash_equals($token, $provided)) {
+            http_response_code(403);
+            json_response(['ok' => false, 'error' => 'Forbidden']);
+        }
+        if (Auth::throttleExceeded('deploy_hook', 20, 60)) {
+            http_response_code(429);
+            json_response(['ok' => false, 'error' => 'Too many requests']);
+        }
+        Auth::recordThrottle('deploy_hook');
+        try {
+            $result = UpdateService::migrate('deploy', backup: true);
+            Logger::info('Deploy hook completed', ['applied' => count($result['applied']), 'version' => app_version()], 'deploy');
+            json_response(['ok' => true, 'applied' => $result['applied'], 'version' => app_version()]);
+        } catch (\Throwable $e) {
+            Logger::error('Deploy hook migration failed: ' . $e->getMessage(), [], 'deploy');
+            http_response_code(500);
+            json_response(['ok' => false, 'error' => 'Migration failed — see server logs']);
+        }
     }
 
     /** Optional web-triggered cron for hosts without CLI cron (requires CRON_WEB_TOKEN). */

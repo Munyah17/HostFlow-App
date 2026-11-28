@@ -8,7 +8,10 @@ $prices = fn (array $plan) => e(json_encode(array_filter([
     'annual' => $plan['price_annual'],
 ], fn ($v) => $v !== null)));
 $web = array_filter($plans, fn ($p) => $p['type'] === 'web');
+$nodejs = array_filter($plans, fn ($p) => $p['type'] === 'nodejs');
+$vps = array_filter($plans, fn ($p) => $p['type'] === 'vps');
 $email = array_filter($plans, fn ($p) => $p['type'] === 'email');
+$typeLabels = ['web' => 'Web hosting', 'nodejs' => 'Node.js hosting', 'vps' => 'VPS', 'email' => 'Email hosting'];
 ?>
 <?= view('components.heading', [
     'title' => 'Order hosting',
@@ -27,6 +30,8 @@ $email = array_filter($plans, fn ($p) => $p['type'] === 'email');
         <select name="plan_id" required>
           <option value="">Select a plan…</option>
           <?php if ($web): ?><optgroup label="Web hosting"><?php foreach ($web as $p): ?><option value="<?= (int) $p['id'] ?>" data-prices="<?= $prices($p) ?>" <?= (int) old('plan_id') === (int) $p['id'] ? 'selected' : '' ?>><?= e($p['name']) ?></option><?php endforeach; ?></optgroup><?php endif; ?>
+          <?php if ($nodejs): ?><optgroup label="Node.js hosting"><?php foreach ($nodejs as $p): ?><option value="<?= (int) $p['id'] ?>" data-prices="<?= $prices($p) ?>" <?= (int) old('plan_id') === (int) $p['id'] ? 'selected' : '' ?>><?= e($p['name']) ?></option><?php endforeach; ?></optgroup><?php endif; ?>
+          <?php if ($vps): ?><optgroup label="VPS"><?php foreach ($vps as $p): ?><option value="<?= (int) $p['id'] ?>" data-prices="<?= $prices($p) ?>" <?= (int) old('plan_id') === (int) $p['id'] ? 'selected' : '' ?>><?= e($p['name']) ?></option><?php endforeach; ?></optgroup><?php endif; ?>
           <?php if ($email): ?><optgroup label="Email hosting"><?php foreach ($email as $p): ?><option value="<?= (int) $p['id'] ?>" data-prices="<?= $prices($p) ?>" <?= (int) old('plan_id') === (int) $p['id'] ? 'selected' : '' ?>><?= e($p['name']) ?></option><?php endforeach; ?></optgroup><?php endif; ?>
         </select>
         <?= field_error('plan_id') ?>
@@ -47,7 +52,7 @@ $email = array_filter($plans, fn ($p) => $p['type'] === 'email');
     <div class="plan-grid one">
       <?php foreach ($plans as $p): ?>
         <div class="plan">
-          <div class="plan-top"><div><h4><?= e($p['name']) ?></h4><small class="muted"><?= $p['type'] === 'email' ? 'Email hosting' : 'Web hosting' ?></small></div><strong><?= $p['price_monthly'] !== null ? money($p['price_monthly']) . '<small class="muted">/mo</small>' : '' ?></strong></div>
+          <div class="plan-top"><div><h4><?= e($p['name']) ?><?= $p['tagline'] ? ' <span class="badge active">' . e($p['tagline']) . '</span>' : '' ?></h4><small class="muted"><?= e($typeLabels[$p['type']] ?? $p['type']) ?></small></div><strong><?= $p['price_monthly'] !== null ? money($p['price_monthly']) . '<small class="muted">/mo</small>' : '' ?></strong></div>
           <p class="small muted my-8"><?= e($p['description'] ?: '') ?></p>
           <ul>
             <?php if ($p['storage_gb'] !== null): ?><li><?= e(rtrim(rtrim(number_format((float) $p['storage_gb'], 2), '0'), '.')) ?> GB storage</li><?php endif; ?>

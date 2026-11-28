@@ -8,6 +8,7 @@ use App\Controllers\Controller;
 use App\Core\Auth;
 use App\Core\Request;
 use App\Services\DomainService;
+use App\Services\Domains\RegistrarRegistry;
 
 final class DomainController extends Controller
 {
@@ -156,6 +157,32 @@ final class DomainController extends Controller
         }
         audit('domain.registered', 'domain', $id);
         flash('success', 'Domain marked as registered.');
+        redirect('/domains/view/' . $id);
+    }
+
+    /** Register a paid domain at the registrar API right now (sync). */
+    public function apiRegister(int $id): never
+    {
+        try {
+            $r = DomainService::registerViaApi($id);
+            audit('domain.api_registered', 'domain', $id, $r);
+            flash('success', 'Domain registered via ' . RegistrarRegistry::current()->label() . ($r['reference'] ? ' (ref ' . $r['reference'] . ')' : '') . '.');
+        } catch (\Throwable $e) {
+            flash('error', 'API registration failed: ' . $e->getMessage());
+        }
+        redirect('/domains/view/' . $id);
+    }
+
+    /** Sync expiry/nameservers/status from the registrar API. */
+    public function apiSync(int $id): never
+    {
+        try {
+            DomainService::syncFromRegistrar($id);
+            audit('domain.api_synced', 'domain', $id);
+            flash('success', 'Domain synced from the registrar.');
+        } catch (\Throwable $e) {
+            flash('error', 'Sync failed: ' . $e->getMessage());
+        }
         redirect('/domains/view/' . $id);
     }
 

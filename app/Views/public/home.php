@@ -1,6 +1,9 @@
 <?php
 $web = array_filter($plans, fn ($p) => $p['type'] === 'web');
+$nodejs = array_filter($plans, fn ($p) => $p['type'] === 'nodejs');
 $email = array_filter($plans, fn ($p) => $p['type'] === 'email');
+$vps = array_filter($plans, fn ($p) => $p['type'] === 'vps');
+$typeLabel = ['web' => 'Web hosting', 'nodejs' => 'Node.js hosting', 'email' => 'Email hosting', 'vps' => 'VPS'];
 $from = function (array $p): ?array {
     foreach (['monthly' => 'price_monthly', 'quarterly' => 'price_quarterly', 'semiannual' => 'price_semiannual', 'annual' => 'price_annual'] as $cycle => $col) {
         if ($p[$col] !== null) {
@@ -31,14 +34,14 @@ $fromLabel = function (array $f): string {
 <?php if (!$plans): ?>
   <div class="card"><div class="empty">Hosting plans will be listed here soon. Please check back.</div></div>
 <?php endif; ?>
-<?php foreach ([['web', 'Web hosting', $web], ['email', 'Email hosting', $email]] as [$type, $label, $list]): ?>
+<?php foreach ([['web', 'Web hosting', $web], ['nodejs', 'Node.js hosting', $nodejs], ['vps', 'VPS servers', $vps], ['email', 'Email hosting', $email]] as [$type, $label, $list]): ?>
   <?php if (!$list) { continue; } ?>
   <h2 class="section-h"><?= e($label) ?></h2>
   <div class="plan-grid<?= count($list) >= 3 ? ' three' : '' ?>">
     <?php foreach ($list as $p): ?>
       <?php $f = $from($p); ?>
       <div class="plan">
-        <div class="plan-top"><div><h4><?= e($p['name']) ?></h4><small class="muted"><?= $type === 'email' ? 'Email hosting' : 'Web hosting' ?></small></div><strong><?= $f ? $fromLabel($f) : '' ?></strong></div>
+        <div class="plan-top"><div><h4><?= e($p['name']) ?><?= $p['tagline'] ? ' <span class="badge active">' . e($p['tagline']) . '</span>' : '' ?></h4><small class="muted"><?= e($typeLabel[$type] ?? $type) ?></small></div><strong><?= $f ? $fromLabel($f) : '' ?></strong></div>
         <?php if ($p['description']): ?><p class="small muted my-8"><?= e($p['description']) ?></p><?php endif; ?>
         <ul>
           <?php if ($p['storage_gb'] !== null): ?><li><?= e(rtrim(rtrim(number_format((float) $p['storage_gb'], 2), '0'), '.')) ?> GB storage</li><?php endif; ?>

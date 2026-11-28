@@ -89,6 +89,7 @@ final class AuthController extends Controller
         if (db()->fetchColumn('SELECT id FROM customers WHERE email = ?', [$data['email']])) {
             back_with_errors(['email' => 'An account with this email already exists. Please sign in or reset your password.'], '/register');
         }
+        Auth::recordThrottle('register');
         $userId = db()->transaction(function ($db) use ($data) {
             $customerId = $db->insert('customers', [
                 'full_name' => $data['full_name'],
@@ -128,6 +129,11 @@ final class AuthController extends Controller
 
     public function forgot(): never
     {
+        if (Auth::throttleExceeded('forgot', 5, 60)) {
+            flash('success', 'If an account exists for that email address, a password reset link has been sent.');
+            redirect('/login');
+        }
+        Auth::recordThrottle('forgot');
         $email = strtolower((string) Request::input('email', ''));
         $user = filter_var($email, FILTER_VALIDATE_EMAIL) ? db()->fetch("SELECT * FROM users WHERE email = ? AND status = 'active'", [$email]) : null;
         $recent = $user ? (int) db()->fetchColumn('SELECT COUNT(*) FROM password_resets WHERE user_id = ? AND created_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE)', [$user['id']]) : 0;

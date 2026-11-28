@@ -12,7 +12,7 @@ $min = max(8, (int) setting('min_password_length', 10));
 
 <div class="columns">
   <div class="card">
-    <div class="card-head"><h3>Order <?= e($plan['name']) ?></h3><span class="muted small"><?= $plan['type'] === 'email' ? 'Email hosting' : 'Web hosting' ?></span></div>
+    <div class="card-head"><h3>Order <?= e($plan['name']) ?></h3><span class="muted small"><?= e(['web' => 'Web hosting', 'nodejs' => 'Node.js hosting', 'vps' => 'VPS', 'email' => 'Email hosting'][$plan['type']] ?? $plan['type']) ?></span></div>
     <form method="post" action="<?= url('/order/' . (int) $plan['id']) ?>">
       <?= csrf_field() ?>
       <h4 class="h4-sub">Hosting details</h4>

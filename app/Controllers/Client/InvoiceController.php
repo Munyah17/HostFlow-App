@@ -100,7 +100,8 @@ final class InvoiceController extends Controller
             flash('info', $result['instructions'] ?? 'Check your phone to approve the payment.');
             redirect('/client/payments/' . $payment['reference'] . '/return');
         } catch (\Throwable $e) {
-            flash('error', $e->getMessage());
+            \App\Core\Logger::error('Client payment initiation failed: ' . $e->getMessage(), ['invoice_id' => $id, 'gateway' => $gatewayId], 'payments');
+            flash('error', 'The payment could not be started. Please try again or contact support.');
             redirect('/client/invoices/' . $id);
         }
     }

@@ -1,16 +1,19 @@
 <?php
 use App\Core\Auth;
 
+$typeLabels = ['web' => 'Web hosting', 'nodejs' => 'Node.js hosting', 'email' => 'Email hosting', 'vps' => 'VPS'];
+$typeListUrls = ['web' => '/hosting', 'nodejs' => '/nodejs', 'email' => '/email-hosting', 'vps' => '/vps'];
 $active = $s['status'] === 'active';
 $suspended = $s['status'] === 'suspended';
 $awaiting = in_array($s['status'], ['provisioning', 'provisioning_failed'], true);
 $open = !in_array($s['status'], ['terminated', 'cancelled'], true);
+$isVps = $s['type'] === 'vps';
 ?>
 <?= view('components.heading', [
     'title' => $s['domain'],
-    'subtitle' => ($s['type'] === 'email' ? 'Email hosting' : 'Web hosting') . ' · ' . $s['plan_name'] . ' · ' . ($s['business_name'] ?: $s['full_name']),
+    'subtitle' => ($typeLabels[$s['type']] ?? $s['type']) . ' · ' . $s['plan_name'] . ' · ' . ($s['business_name'] ?: $s['full_name']),
     'actions' => '<a class="btn ghost" href="' . url('/customers/view/' . $s['customer_id']) . '">Customer</a>'
-        . '<a class="btn ghost" href="' . url($s['type'] === 'email' ? '/email-hosting' : '/hosting') . '">All services</a>',
+        . '<a class="btn ghost" href="' . url($typeListUrls[$s['type']] ?? '/hosting') . '">All services</a>',
 ], null) ?>
 
 <div class="stats three">
@@ -88,7 +91,7 @@ $open = !in_array($s['status'], ['terminated', 'cancelled'], true);
     </details>
     <?php endif; ?>
 
-    <?php if (!$s['provider_username'] && $providers): ?>
+    <?php if (!$s['provider_username'] && $providers && !$isVps): ?>
     <details class="fold mt-14">
       <summary>Link an existing server account</summary>
       <form method="post" action="<?= url('/hosting/' . $s['id'] . '/link') ?>" class="inline-form mt-10">
@@ -128,6 +131,55 @@ $open = !in_array($s['status'], ['terminated', 'cancelled'], true);
     </details>
   </div>
 </div>
+
+<?php if ($isVps): ?>
+<div class="card">
+  <div class="card-head"><h3>VPS connection details</h3>
+    <?php if ($awaiting || $s['status'] === 'pending_payment'): ?>
+      <form method="post" action="<?= url('/hosting/' . $s['id'] . '/vps-provision') ?>" class="inline" data-confirm="Mark this VPS as provisioned? The customer will see these connection details immediately." data-confirm-style="primary"><?= csrf_field() ?><button class="btn small primary">Mark provisioned</button></form>
+    <?php endif; ?>
+  </div>
+  <?php if ($s['vps_ip']): ?>
+    <dl class="details">
+      <div><dt>IP address</dt><dd class="mono"><?= e($s['vps_ip']) ?></dd></div>
+      <div><dt>Username</dt><dd class="mono"><?= e($s['vps_username'] ?: 'root') ?></dd></div>
+      <div><dt>Password</dt><dd class="mono">•••••••• (stored encrypted)</dd></div>
+      <div><dt>OS</dt><dd><?= e($s['vps_os'] ?: '—') ?></dd></div>
+      <div><dt>Provider</dt><dd><?= e($s['vps_provider_name'] ?: '—') ?></dd></div>
+    </dl>
+    <?php if ($s['vps_notes']): ?><p class="small prewrap"><?= e($s['vps_notes']) ?></p><?php endif; ?>
+    <details class="fold mt-14">
+      <summary>Update connection details</summary>
+      <form method="post" action="<?= url('/hosting/' . $s['id'] . '/vps-details') ?>" class="form-grid mt-10">
+        <?= csrf_field() ?>
+        <label class="field"><span>IP address</span><input type="text" name="vps_ip" value="<?= e($s['vps_ip']) ?>" maxlength="45"></label>
+        <label class="field"><span>Username</span><input type="text" name="vps_username" value="<?= e($s['vps_username']) ?>" maxlength="64"></label>
+        <label class="field"><span>New password (leave blank to keep)</span><input type="password" name="vps_password" maxlength="200" autocomplete="new-password"></label>
+        <label class="field"><span>OS</span><input type="text" name="vps_os" value="<?= e($s['vps_os']) ?>" maxlength="60" placeholder="Ubuntu 24.04"></label>
+        <label class="field"><span>Provider name</span><input type="text" name="vps_provider_name" value="<?= e($s['vps_provider_name']) ?>" maxlength="120" placeholder="Hetzner, Vultr…"></label>
+        <label class="field"><span>Notes</span><input type="text" name="vps_notes" value="<?= e($s['vps_notes']) ?>" maxlength="2000"></label>
+        <div class="form-actions"><button type="submit" class="btn ghost">Save details</button></div>
+      </form>
+    </details>
+  <?php else: ?>
+    <div class="empty">No connection details yet. Create the server at your VPS provider, then use "Mark provisioned" to enter the IP and credentials.</div>
+    <details class="fold mt-14">
+      <summary>Enter connection details</summary>
+      <form method="post" action="<?= url('/hosting/' . $s['id'] . '/vps-provision') ?>" class="form-grid mt-10">
+        <?= csrf_field() ?>
+        <label class="field"><span>IP address *</span><input type="text" name="vps_ip" required maxlength="45" placeholder="203.0.113.10"></label>
+        <label class="field"><span>Username</span><input type="text" name="vps_username" value="root" maxlength="64"></label>
+        <label class="field"><span>Password *</span><input type="password" name="vps_password" required maxlength="200" autocomplete="new-password"></label>
+        <label class="field"><span>OS</span><input type="text" name="vps_os" maxlength="60" placeholder="Ubuntu 24.04"></label>
+        <label class="field"><span>Provider name</span><input type="text" name="vps_provider_name" maxlength="120" placeholder="Hetzner, Vultr…"></label>
+        <label class="field"><span>Notes</span><input type="text" name="vps_notes" maxlength="2000"></label>
+        <div class="form-actions"><button type="submit" class="btn primary">Mark provisioned</button></div>
+      </form>
+    </details>
+  <?php endif; ?>
+  <p class="help">VPS services are provisioned manually. Suspend/unsuspend/terminate update HostFlow only — act at your VPS provider too (staff are alerted automatically).</p>
+</div>
+<?php endif; ?>
 
 <div class="columns">
   <div class="card">

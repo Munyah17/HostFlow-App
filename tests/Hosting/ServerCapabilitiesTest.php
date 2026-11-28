@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Hosting;
+
+use App\Services\Hosting\CpanelWhmProvider;
+use App\Services\Hosting\ServerCapabilities;
+use PHPUnit\Framework\TestCase;
+
+final class ServerCapabilitiesTest extends TestCase
+{
+    public function testScanMapsEasyApachePhpAndDetectsNodeSelector(): void
+    {
+        $provider = $this->provider(function (string $url): array {
+            $fn = basename((string) parse_url($url, PHP_URL_PATH));
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+            $payload = match ($fn) {
+                'php_get_installed_versions' => [
+                    'metadata' => ['result' => 1, 'reason' => 'OK'],
+                    'data' => ['versions' => ['ea-php81', 'ea-php83']],
+                ],
+                'servicestatus' => [
+                    'metadata' => ['result' => 1, 'reason' => 'OK'],
+                    'data' => ['service' => [
+                        ['name' => 'httpd', 'running' => 1, 'installed' => 1],
+                        ['name' => 'mysql', 'running' => 1, 'installed' => 1],
+                    ]],
+                ],
+                'cpanel' => $this->uapiEnvelope($q['cpanel_jsonapi_module'] ?? '', $q['cpanel_jsonapi_func'] ?? ''),
+                default => ['metadata' => ['result' => 0, 'reason' => 'Unknown function ' . $fn]],
+            };
+            return ['status' => 200, 'body' => json_encode($payload), 'error' => null];
+        });
+
+        $caps = ServerCapabilities::scan($provider);
+        $this->assertSame('yes', $caps['php']['status']);
+        $this->assertStringContainsString('8.1', $caps['php']['detail']);
+        $this->assertStringContainsString('8.3', $caps['php']['detail']);
+        $this->assertSame('yes', $caps['nodejs']['status']);
+        $this->assertSame('no', $caps['python']['status']);
+        $this->assertSame('no', $caps['nginx']['status']);
+
+        $fit = ServerCapabilities::productFit($caps);
+        $this->assertTrue($fit['web']['ok']);
+        $this->assertTrue($fit['laravel']['ok']);
+        $this->assertTrue($fit['nodejs']['ok']);
+        $this->assertFalse($fit['python']['ok']);
+    }
+
+    public function testRootWhmUserUsesACpanelAccountForUapi(): void
+    {
+        $seenUser = null;
+        $provider = $this->provider(function (string $url) use (&$seenUser): array {
+            $fn = basename((string) parse_url($url, PHP_URL_PATH));
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+            if ($fn === 'listaccts') {
+                return ['status' => 200, 'body' => json_encode([
+                    'metadata' => ['result' => 1, 'reason' => 'OK'],
+                    'data' => ['acct' => [['user' => 'client1', 'domain' => 'example.com', 'plan' => 'default', 'suspended' => 0]]],
+                ]), 'error' => null];
+            }
+            if ($fn === 'cpanel') {
+                $seenUser = $q['cpanel_jsonapi_user'] ?? null;
+                $this->assertSame('3', (string) ($q['cpanel_jsonapi_apiversion'] ?? ''));
+                return ['status' => 200, 'body' => json_encode($this->uapiEnvelope('Nodejs', 'nodejs_get_installed_versions')), 'error' => null];
+            }
+            return ['status' => 200, 'body' => json_encode([
+                'metadata' => ['result' => 1, 'reason' => 'OK'],
+                'data' => ['versions' => [], 'service' => []],
+            ]), 'error' => null];
+        }, 'root');
+
+        ServerCapabilities::scan($provider);
+        $this->assertSame('client1', $seenUser);
+    }
+
+    private function provider(callable $http, string $username = 'globalsp'): CpanelWhmProvider
+    {
+        return new CpanelWhmProvider('whm.example.test', $username, 'token', 2087, true, $http);
+    }
+
+    /** @return array<string, mixed> */
+    private function uapiEnvelope(string $module, string $func): array
+    {
+        $ok = $module === 'Nodejs' && $func === 'nodejs_get_installed_versions';
+        return [
+            'metadata' => ['result' => 1, 'reason' => 'OK'],
+            'data' => [
+                'cpanelresult' => [
+                    'result' => [
+                        'status' => $ok ? 1 : 0,
+                        'data' => $ok ? ['20.17.0', '22.11.0'] : [],
+                        'errors' => $ok ? null : ['Unknown module ' . $module],
+                    ],
+                ],
+            ],
+        ];
+    }
+}

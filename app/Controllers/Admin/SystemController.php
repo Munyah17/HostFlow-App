@@ -38,13 +38,13 @@ final class SystemController extends Controller
         redirect('/settings/system');
     }
 
-    /** Create a database backup into storage/backups. */
+    /** Create a database backup (recorded in the backups table). */
     public function backup(): never
     {
         try {
-            $file = BackupService::create('manual');
-            audit('system.backup', 'system', null, ['file' => $file]);
-            flash('success', 'Backup created: ' . basename($file));
+            $id = BackupService::create('manual', null, null, 'database', \App\Core\Auth::user()['email'] ?? 'admin');
+            audit('system.backup', 'backup', $id);
+            flash('success', 'Backup created. See Backups for download and remote status.');
         } catch (\Throwable $e) {
             flash('error', 'Backup failed: ' . $e->getMessage());
         }

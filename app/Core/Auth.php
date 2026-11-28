@@ -114,6 +114,24 @@ final class Auth
     }
 
     /**
+     * IP-based throttle for unauthenticated endpoints (registration, guest checkout,
+     * password reset). Reuses the login_attempts table with a synthetic email key.
+     */
+    public static function throttleExceeded(string $action, int $max = 10, int $windowMinutes = 60): bool
+    {
+        $count = (int) db()->fetchColumn(
+            'SELECT COUNT(*) FROM login_attempts WHERE email = ? AND ip = ? AND attempted_at > DATE_SUB(NOW(), INTERVAL ' . (int) $windowMinutes . ' MINUTE)',
+            ['throttle:' . $action, Request::ip()]
+        );
+        return $count >= $max;
+    }
+
+    public static function recordThrottle(string $action): void
+    {
+        db()->insert('login_attempts', ['email' => 'throttle:' . $action, 'ip' => Request::ip(), 'attempted_at' => now()]);
+    }
+
+    /**
      * Attempt login with throttling (5 failures per 15 minutes per email/IP).
      * Returns [user|null, error|null].
      */
@@ -122,7 +140,7 @@ final class Auth
         $email = strtolower(trim($email));
         $ip = Request::ip();
         $failures = (int) db()->fetchColumn(
-            'SELECT COUNT(*) FROM login_attempts WHERE (email = ? OR ip = ?) AND attempted_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE)',
+            "SELECT COUNT(*) FROM login_attempts WHERE (email = ? OR ip = ?) AND email NOT LIKE 'throttle:%' AND attempted_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE)",
             [$email, $ip]
         );
         if ($failures >= 8) {

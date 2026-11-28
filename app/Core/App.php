@@ -44,7 +44,7 @@ final class App
         header('X-Frame-Options: SAMEORIGIN');
         header('X-Content-Type-Options: nosniff');
         header('Referrer-Policy: same-origin');
-        header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'self' https://www.paynow.co.zw; frame-ancestors 'self'; base-uri 'self'");
+        header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; form-action 'self' https://www.paynow.co.zw; frame-ancestors 'self'; base-uri 'self'");
         if (Request::isHttps()) {
             header('Strict-Transport-Security: max-age=31536000');
         }

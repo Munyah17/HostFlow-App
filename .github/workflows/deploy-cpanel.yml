@@ -1,10 +1,13 @@
 # Deploy HostFlow to cPanel automatically on every push to main.
-# Works like "git push -> Vercel": commit locally, push to GitHub, files deploy to cPanel.
+# Works like "git push -> Vercel": commit locally, push to GitHub, files deploy to cPanel,
+# then the deploy hook runs pending database migrations automatically.
 #
 # ONE-TIME SETUP (GitHub.com -> repo -> Settings -> Secrets and variables -> Actions -> New repository secret):
-#   FTP_SERVER   e.g. ftp.globalspaceweb.co.zw  (or your domain / cPanel FTP host)
-#   FTP_USERNAME e.g. hostflow@globalspaceweb.co.zw or your cPanel user
-#   FTP_PASSWORD the FTP or cPanel password
+#   FTP_SERVER        e.g. ftp.globalspaceweb.co.zw  (or your domain / cPanel FTP host)
+#   FTP_USERNAME      e.g. hostflow@globalspaceweb.co.zw or your cPanel user
+#   FTP_PASSWORD      the FTP or cPanel password
+#   APP_URL           https://your-domain.co.zw  (the public app URL)
+#   DEPLOY_HOOK_TOKEN a long random string (also set as DEPLOY_HOOK_TOKEN in the server .env)
 #
 # In cPanel create an FTP account pointed at the app's install directory
 # (the folder that contains app/, public/, config/, etc.) so files land in the right place.
@@ -47,3 +50,13 @@ jobs:
             **/_*.js
           # delete: false keeps uploads/storage files you create on the server safe
           dangerous-clean-slate: false
+
+      - name: Run database migrations (deploy hook)
+        # After files are live, ask the app to apply pending migrations (with an
+        # automatic backup first). Non-fatal: if it fails, the deploy still succeeded
+        # and migrations can be run manually in Settings → System.
+        run: |
+          curl -fsS -X POST "${{ secrets.APP_URL }}/deploy/hook" \
+            -H "X-Deploy-Token: ${{ secrets.DEPLOY_HOOK_TOKEN }}" \
+            -H "Accept: application/json" \
+            --max-time 300 || echo "::warning::Deploy hook failed — run migrations manually in Settings → System"

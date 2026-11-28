@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Services\Domains\NivacityRegistrar;
+use App\Services\Domains\RegistrarRegistry;
 use App\Services\Notifications\NotificationService;
+use App\Services\Queue\JobQueue;
 
 /**
  * Domain registrations and renewals. Registrations are fulfilled manually at the
@@ -30,6 +33,22 @@ final class DomainService
     }
 
     /**
+     * Check domain availability at the configured registrar (API mode only).
+     * Returns ['checked' => bool, 'available' => ?bool, 'price' => ?float, 'message' => ?string].
+     */
+    public static function checkAvailability(string $domain): array
+    {
+        if (!RegistrarRegistry::apiEnabled()) {
+            return ['checked' => false, 'available' => null, 'price' => null, 'message' => 'Manual mode — availability is checked at the registrar panel.'];
+        }
+        $r = RegistrarRegistry::current()->checkAvailability(strtolower(trim($domain)));
+        if (!$r->success) {
+            return ['checked' => true, 'available' => null, 'price' => null, 'message' => $r->message];
+        }
+        return ['checked' => true, 'available' => $r->data['available'], 'price' => $r->data['price'], 'message' => $r->data['reason'] ?? null];
+    }
+
+    /**
      * Create a domain order (domain in pending_payment + invoice with a domain item).
      * Returns ['domain_id' => int, 'invoice_id' => int].
      */
@@ -48,6 +67,13 @@ final class DomainService
         $existing = db()->fetch("SELECT id, status FROM domains WHERE domain = ?", [$domain]);
         if ($existing && !in_array($existing['status'], ['transferred_away', 'cancelled'], true)) {
             throw new \InvalidArgumentException("{$domain} is already on the system.");
+        }
+        // API mode: refuse to sell domains the registrar says are taken.
+        if (RegistrarRegistry::apiEnabled()) {
+            $avail = self::checkAvailability($domain);
+            if ($avail['available'] === false) {
+                throw new \InvalidArgumentException("{$domain} is not available for registration" . ($avail['message'] ? " ({$avail['message']})" : '') . '.');
+            }
         }
 
         return db()->transaction(function ($db) use ($customerId, $domain, $tld, $years, $price, $pricing, $options) {
@@ -73,6 +99,7 @@ final class DomainService
                     'auto_renew' => !empty($options['auto_renew']) ? 1 : 0,
                     'registration_price' => $price,
                     'renewal_price' => $pricing ? (float) $pricing['renew_price'] * $years : $price,
+                    'registration_years' => $years,
                     'notes' => $options['notes'] ?? null,
                     'created_at' => now(),
                     'updated_at' => now(),
@@ -213,27 +240,146 @@ final class DomainService
             case 'register':
                 if (in_array($d['status'], ['pending_payment', 'cancelled'], true)) {
                     $db->update('domains', ['status' => 'pending_registration', 'updated_at' => now()], 'id = :id', ['id' => $d['id']]);
-                    NotificationService::alertStaff('Domain paid — register at registrar', "{$d['domain']} (customer #{$d['customer_id']}) is paid and awaiting registration.", 'domain_paid:' . $d['id']);
+                    if (RegistrarRegistry::apiEnabled()) {
+                        JobQueue::enqueue('domain.register', ['domain_id' => (int) $d['id']], 'domains', null, 3);
+                    } else {
+                        NotificationService::alertStaff('Domain paid — register at registrar', "{$d['domain']} (customer #{$d['customer_id']}) is paid and awaiting registration.", 'domain_paid:' . $d['id']);
+                    }
                 }
                 break;
             case 'renew':
                 if ($d['expiry_date'] === $item['period_start'] && $item['period_end']) {
-                    $db->update('domains', [
-                        'expiry_date' => $item['period_end'],
-                        'status' => 'active',
-                        'updated_at' => now(),
-                    ], 'id = :id', ['id' => $d['id']]);
-                    NotificationService::notifyCustomer((int) $d['customer_id'], 'domain_renewed', [
-                        'domain' => $d['domain'],
-                        'expiry_date' => date_fmt($item['period_end']),
-                        'domain_url' => absolute_url('/client/domains/' . $d['id']),
-                    ], 'domain_renewed:' . $d['id'] . ':' . $item['period_end']);
+                    if (RegistrarRegistry::apiEnabled()) {
+                        // Renew at the registrar first; the job extends the expiry clock on success.
+                        JobQueue::enqueue('domain.renew', ['domain_id' => (int) $d['id'], 'period_end' => $item['period_end']], 'domains', null, 3);
+                    } else {
+                        $db->update('domains', [
+                            'expiry_date' => $item['period_end'],
+                            'status' => 'active',
+                            'updated_at' => now(),
+                        ], 'id = :id', ['id' => $d['id']]);
+                        NotificationService::notifyCustomer((int) $d['customer_id'], 'domain_renewed', [
+                            'domain' => $d['domain'],
+                            'expiry_date' => date_fmt($item['period_end']),
+                            'domain_url' => absolute_url('/client/domains/' . $d['id']),
+                        ], 'domain_renewed:' . $d['id'] . ':' . $item['period_end']);
+                    }
                 } else {
                     AutomationLog::record('billing', 'domain_renewal_date_mismatch', 'info', "Invoice item {$item['id']} period {$item['period_start']} does not match domain expiry {$d['expiry_date']}; expiry left unchanged for staff review.", 'domain', (int) $d['id']);
                 }
                 break;
         }
         $db->update('invoice_items', ['applied_at' => now()], 'id = :id', ['id' => $item['id']]);
+    }
+
+    /**
+     * Register a paid domain at the configured registrar API.
+     * Called by the domain.register job (and the admin "Register via API" button).
+     * Throws on failure so the job queue can retry.
+     */
+    public static function registerViaApi(int $domainId): array
+    {
+        $d = db()->fetch('SELECT * FROM domains WHERE id = ?', [$domainId]);
+        if (!$d) {
+            throw new \RuntimeException('Domain not found.');
+        }
+        if (!in_array($d['status'], ['pending_registration', 'pending_payment'], true)) {
+            throw new \RuntimeException("Domain {$d['domain']} is not awaiting registration (status: {$d['status']}).");
+        }
+        $registrar = RegistrarRegistry::current();
+        if ($registrar->id() === 'manual') {
+            throw new \RuntimeException('Manual registrar mode — register at the panel and mark it registered.');
+        }
+        $customer = db()->fetch('SELECT full_name, email FROM customers WHERE id = ?', [$d['customer_id']]);
+        $contact = NivacityRegistrar::registrantContact();
+        // Fall back to the customer's name/email when the registrant contact is incomplete.
+        if (($contact['first_name'] === '' && $contact['last_name'] === '') && $customer) {
+            $parts = preg_split('/\s+/', trim((string) $customer['full_name']), 2);
+            $contact['first_name'] = $parts[0] ?? '';
+            $contact['last_name'] = $parts[1] ?? '';
+            $contact['email'] = $contact['email'] !== '' ? $contact['email'] : (string) $customer['email'];
+        }
+        $years = max(1, (int) ($d['registration_years'] ?? 1));
+        $r = $registrar->register($d['domain'], $years, $contact);
+        if (!$r->success) {
+            throw new \RuntimeException($r->message);
+        }
+        $data = $r->data;
+        self::markRegistered($domainId, [
+            'registered_at' => today(),
+            'expiry_date' => $data['expiry_date'] ?? date('Y-m-d', strtotime("+{$years} years")),
+            'registrar' => $registrar->label(),
+            'registrar_reference' => $data['reference'] ?? null,
+            'nameservers' => $data['nameservers'] ?? null,
+        ]);
+        AutomationLog::record('domain_register', 'api_register', 'success', "{$d['domain']} registered via {$registrar->label()}" . (!empty($data['reference']) ? " (ref {$data['reference']})" : ''), 'domain', $domainId);
+        return ['reference' => $data['reference'] ?? null, 'expiry_date' => $data['expiry_date'] ?? null];
+    }
+
+    /**
+     * Renew a domain at the registrar API after its renewal invoice is paid.
+     * Extends the expiry clock only after the registrar confirms.
+     */
+    public static function renewViaApi(int $domainId, ?string $periodEnd = null): array
+    {
+        $d = db()->fetch('SELECT * FROM domains WHERE id = ?', [$domainId]);
+        if (!$d) {
+            throw new \RuntimeException('Domain not found.');
+        }
+        if (!in_array($d['status'], ['active', 'expired'], true) || !$d['expiry_date']) {
+            throw new \RuntimeException("Domain {$d['domain']} is not renewable (status: {$d['status']}).");
+        }
+        $registrar = RegistrarRegistry::current();
+        if ($registrar->id() === 'manual') {
+            throw new \RuntimeException('Manual registrar mode — renew at the panel.');
+        }
+        $r = $registrar->renew($d['domain'], 1);
+        if (!$r->success) {
+            throw new \RuntimeException($r->message);
+        }
+        $expiry = $r->data['expiry_date'] ?? $periodEnd ?? date('Y-m-d', strtotime($d['expiry_date'] . ' +1 year'));
+        db()->update('domains', ['expiry_date' => $expiry, 'status' => 'active', 'updated_at' => now()], 'id = :id', ['id' => $domainId]);
+        NotificationService::notifyCustomer((int) $d['customer_id'], 'domain_renewed', [
+            'domain' => $d['domain'],
+            'expiry_date' => date_fmt($expiry),
+            'domain_url' => absolute_url('/client/domains/' . $domainId),
+        ], 'domain_renewed:' . $domainId . ':' . $expiry);
+        AutomationLog::record('domain_renew', 'api_renew', 'success', "{$d['domain']} renewed via {$registrar->label()} until {$expiry}", 'domain', $domainId);
+        return ['expiry_date' => $expiry];
+    }
+
+    /** Sync a domain's registrar state (expiry, nameservers, status) from the API. */
+    public static function syncFromRegistrar(int $domainId): array
+    {
+        $d = db()->fetch('SELECT * FROM domains WHERE id = ?', [$domainId]);
+        if (!$d) {
+            throw new \RuntimeException('Domain not found.');
+        }
+        $registrar = RegistrarRegistry::current();
+        if ($registrar->id() === 'manual') {
+            throw new \RuntimeException('Manual registrar mode — nothing to sync.');
+        }
+        $r = $registrar->getDomain($d['domain']);
+        if (!$r->success) {
+            throw new \RuntimeException($r->message);
+        }
+        $data = $r->data;
+        $update = ['updated_at' => now()];
+        if (!empty($data['expiry_date'])) {
+            $update['expiry_date'] = $data['expiry_date'];
+        }
+        if (!empty($data['nameservers'])) {
+            $update['nameservers'] = $data['nameservers'];
+        }
+        if (!empty($data['reference'])) {
+            $update['registrar_reference'] = $data['reference'];
+        }
+        if (!empty($data['status']) && in_array($data['status'], ['active', 'expired'], true)) {
+            $update['status'] = $data['status'];
+        }
+        db()->update('domains', $update, 'id = :id', ['id' => $domainId]);
+        AutomationLog::record('domain_sync', 'api_sync', 'success', "{$d['domain']} synced from {$registrar->label()}", 'domain', $domainId);
+        return $data;
     }
 
     /** Cron: generate renewal invoices for domains expiring inside the billing window. */

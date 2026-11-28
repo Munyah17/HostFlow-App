@@ -55,6 +55,20 @@ final class DomainController extends Controller
         ]);
     }
 
+    /** Live availability check (JSON) for the order form. */
+    public function check(): never
+    {
+        header('Content-Type: application/json');
+        $domain = strtolower(trim((string) \App\Core\Request::query('domain', '')));
+        if ($domain === '' || !preg_match('/^[a-z0-9.-]+\.[a-z]{2,}$/', $domain)) {
+            echo json_encode(['ok' => false, 'error' => 'Enter a valid domain name.']);
+            exit;
+        }
+        $r = DomainService::checkAvailability($domain);
+        echo json_encode(['ok' => true] + $r);
+        exit;
+    }
+
     /** Create the domain order (domain + invoice), then send the client to pay. */
     public function store(): never
     {

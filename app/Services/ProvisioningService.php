@@ -89,6 +89,9 @@ final class ProvisioningService
     public static function provision(int $serviceId, bool $automated = true): array
     {
         $s = self::service($serviceId);
+        if ($s['type'] === 'vps') {
+            return self::result(false, 'VPS provisioning is manual — create the server at your provider, then use "Mark provisioned" with the connection details.');
+        }
         if (!in_array($s['status'], ['provisioning', 'provisioning_failed'], true)) {
             return self::result(false, 'Service is not awaiting provisioning (status: ' . status_label($s['status']) . ').');
         }
@@ -156,11 +159,97 @@ final class ProvisioningService
         }
     }
 
+    /**
+     * Mark a VPS as provisioned with its connection details (manual flow).
+     * The admin creates the server at the VPS provider first, then records
+     * the IP/credentials here. The password is stored encrypted.
+     */
+    public static function provisionVps(int $serviceId, array $details): array
+    {
+        $s = self::service($serviceId);
+        if ($s['type'] !== 'vps') {
+            return self::result(false, 'This action only applies to VPS services.');
+        }
+        if (!in_array($s['status'], ['provisioning', 'provisioning_failed', 'pending_payment'], true)) {
+            return self::result(false, 'Service is not awaiting provisioning (status: ' . status_label($s['status']) . ').');
+        }
+        $ip = trim((string) ($details['vps_ip'] ?? ''));
+        if ($ip === '' || !filter_var($ip, FILTER_VALIDATE_IP)) {
+            return self::result(false, 'A valid VPS IP address is required.');
+        }
+        $password = trim((string) ($details['vps_password'] ?? ''));
+        if ($password === '') {
+            return self::result(false, 'The root/admin password is required.');
+        }
+        db()->update('services', [
+            'status' => 'active',
+            'vps_ip' => $ip,
+            'vps_username' => trim((string) ($details['vps_username'] ?? '')) ?: 'root',
+            'vps_password' => \App\Core\Crypto::encrypt($password),
+            'vps_os' => trim((string) ($details['vps_os'] ?? '')) ?: null,
+            'vps_provider_name' => trim((string) ($details['vps_provider_name'] ?? '')) ?: null,
+            'vps_notes' => trim((string) ($details['vps_notes'] ?? '')) ?: null,
+            'provider_status' => 'active',
+            'last_error' => null,
+            'activation_date' => $s['activation_date'] ?: today(),
+            'next_due_date' => $s['next_due_date'] ?: BillingCycle::addPeriod(today(), $s['billing_cycle']),
+            'updated_at' => now(),
+        ], 'id = :id', ['id' => $serviceId]);
+        self::log('provision', $serviceId, true, "VPS {$ip} marked provisioned", false);
+        NotificationService::notifyCustomer((int) $s['customer_id'], 'service_activated', [
+            'domain' => $s['domain'], 'username' => $ip, 'plan' => $s['plan_name'],
+            'nameservers' => '', 'service_url' => absolute_url('/client/services/' . $serviceId),
+        ], 'service_activated:' . $serviceId);
+        return self::result(true, "VPS {$ip} is live. Connection details are visible to the customer.");
+    }
+
+    /** Update VPS connection details after provisioning (rotate password, change IP, etc.). */
+    public static function updateVpsDetails(int $serviceId, array $details): array
+    {
+        $s = self::service($serviceId);
+        if ($s['type'] !== 'vps') {
+            return self::result(false, 'This action only applies to VPS services.');
+        }
+        $update = ['updated_at' => now()];
+        if (trim((string) ($details['vps_ip'] ?? '')) !== '') {
+            $ip = trim((string) $details['vps_ip']);
+            if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+                return self::result(false, 'Invalid IP address.');
+            }
+            $update['vps_ip'] = $ip;
+        }
+        if (trim((string) ($details['vps_username'] ?? '')) !== '') {
+            $update['vps_username'] = trim((string) $details['vps_username']);
+        }
+        if (trim((string) ($details['vps_password'] ?? '')) !== '') {
+            $update['vps_password'] = \App\Core\Crypto::encrypt(trim((string) $details['vps_password']));
+        }
+        foreach (['vps_os', 'vps_provider_name', 'vps_notes'] as $k) {
+            if (array_key_exists($k, $details)) {
+                $update[$k] = trim((string) $details[$k]) ?: null;
+            }
+        }
+        db()->update('services', $update, 'id = :id', ['id' => $serviceId]);
+        self::log('vps_details_updated', $serviceId, true, 'VPS connection details updated', false);
+        return self::result(true, 'VPS details updated.');
+    }
+
     public static function suspend(int $serviceId, string $reason, string $type = 'manual', bool $automated = false): array
     {
         $s = self::service($serviceId);
         if ($s['status'] !== 'active') {
             return self::result(false, 'Only active services can be suspended.');
+        }
+        if ($s['type'] === 'vps') {
+            // VPS has no provider API — suspend locally and alert staff to act at the provider.
+            db()->update('services', [
+                'status' => 'suspended', 'suspension_reason' => $reason, 'suspension_type' => $type,
+                'suspended_at' => now(), 'provider_status' => 'suspended', 'last_error' => null, 'updated_at' => now(),
+            ], 'id = :id', ['id' => $serviceId]);
+            self::log('suspend', $serviceId, true, "VPS suspended locally (manual provider action required): {$reason}", $automated);
+            NotificationService::alertStaff('VPS suspension needs manual action', "Service #{$serviceId} ({$s['domain']}, {$s['vps_ip']}) was suspended in HostFlow. Suspend it at your VPS provider.", 'vps_suspend:' . $serviceId . ':' . date('YmdHi'));
+            NotificationService::notifyCustomer((int) $s['customer_id'], 'service_suspended', ['domain' => $s['domain'], 'reason' => $reason], 'service_suspended:' . $serviceId . ':' . date('YmdHi'));
+            return self::result(true, 'VPS marked suspended. Remember to suspend it at your VPS provider.');
         }
         try {
             if (!$s['provider_username']) {
@@ -192,6 +281,16 @@ final class ProvisioningService
         }
         if ($automated && $s['suspension_type'] !== 'billing') {
             return self::result(false, 'Service was suspended manually; automatic reactivation is not allowed.');
+        }
+        if ($s['type'] === 'vps') {
+            db()->update('services', [
+                'status' => 'active', 'suspension_reason' => null, 'suspension_type' => null, 'suspended_at' => null,
+                'termination_flagged_at' => null, 'provider_status' => 'active', 'last_error' => null, 'updated_at' => now(),
+            ], 'id = :id', ['id' => $serviceId]);
+            self::log('unsuspend', $serviceId, true, 'VPS reactivated locally (manual provider action may be required)', $automated);
+            NotificationService::alertStaff('VPS reactivation needs manual action', "Service #{$serviceId} ({$s['domain']}, {$s['vps_ip']}) was reactivated in HostFlow. Unsuspend it at your VPS provider if needed.", 'vps_unsuspend:' . $serviceId . ':' . date('YmdHi'));
+            NotificationService::notifyCustomer((int) $s['customer_id'], 'service_reactivated', ['domain' => $s['domain']], 'service_reactivated:' . $serviceId . ':' . date('YmdHi'));
+            return self::result(true, 'VPS marked active. Unsuspend it at your VPS provider if needed.');
         }
         try {
             $r = self::provider($s)->unsuspendAccount((string) $s['provider_username']);
@@ -255,6 +354,12 @@ final class ProvisioningService
         if (in_array($s['status'], ['terminated', 'cancelled'], true)) {
             return self::result(false, 'Service is already ' . $s['status'] . '.');
         }
+        if ($s['type'] === 'vps') {
+            db()->update('services', ['status' => 'terminated', 'terminated_at' => now(), 'provider_status' => 'removed', 'updated_at' => now()], 'id = :id', ['id' => $serviceId]);
+            self::log('terminate', $serviceId, true, 'VPS terminated locally (destroy the server at your provider)', false);
+            NotificationService::alertStaff('VPS termination needs manual action', "Service #{$serviceId} ({$s['domain']}, {$s['vps_ip']}) was terminated in HostFlow. Destroy the server at your VPS provider.", 'vps_terminate:' . $serviceId);
+            return self::result(true, 'VPS marked terminated. Destroy the server at your VPS provider.');
+        }
         try {
             if ($s['provider_username'] && $s['provider_id']) {
                 $r = self::provider($s)->terminateAccount($s['provider_username']);
@@ -287,6 +392,9 @@ final class ProvisioningService
     public static function loginUrl(int $serviceId, string $service = 'cpanel', ?string $app = null): array
     {
         $s = self::service($serviceId);
+        if ($s['type'] === 'vps') {
+            return self::result(false, 'VPS servers do not have a control panel login. Use the connection details (IP, username, password) instead.');
+        }
         if (!$s['provider_username'] || !in_array($s['status'], ['active'], true)) {
             return self::result(false, 'The control panel is only available for active services.');
         }
@@ -340,6 +448,9 @@ final class ProvisioningService
     public static function syncService(int $serviceId): array
     {
         $s = self::service($serviceId);
+        if ($s['type'] === 'vps') {
+            return self::result(false, 'VPS services are managed manually — no provider sync available.');
+        }
         if (!$s['provider_id'] || !$s['provider_username']) {
             return self::result(false, 'Service is not linked to a hosting account.');
         }

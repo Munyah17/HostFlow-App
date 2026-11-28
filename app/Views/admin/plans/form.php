@@ -21,10 +21,13 @@ $field = function (string $name, string $label, string $type = 'text', string $e
       <label class="field"><span>Type *</span>
         <select name="type">
           <option value="web" <?= old('type', $plan['type'] ?? 'web') === 'web' ? 'selected' : '' ?>>Web hosting</option>
+          <option value="nodejs" <?= old('type', $plan['type'] ?? '') === 'nodejs' ? 'selected' : '' ?>>Node.js hosting</option>
           <option value="email" <?= old('type', $plan['type'] ?? '') === 'email' ? 'selected' : '' ?>>Email hosting</option>
+          <option value="vps" <?= old('type', $plan['type'] ?? '') === 'vps' ? 'selected' : '' ?>>VPS</option>
         </select>
         <?= field_error('type') ?>
       </label>
+      <label class="field"><span>Tagline / badge</span><input type="text" name="tagline" value="<?= $val('tagline') ?>" maxlength="120" placeholder="e.g. Micro, Popular, Developer"><?= field_error('tagline') ?></label>
       <label class="field full"><span>Description</span><input type="text" name="description" value="<?= $val('description') ?>" maxlength="2000"><?= field_error('description') ?></label>
     </div>
 

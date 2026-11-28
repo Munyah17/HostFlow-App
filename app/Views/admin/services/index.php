@@ -1,6 +1,9 @@
 <?php
 $statuses = ['pending_payment', 'provisioning', 'active', 'suspended', 'provisioning_failed', 'cancellation_pending', 'terminated', 'cancelled'];
-$base = $type === 'email' ? '/email-hosting' : '/hosting';
+$typeUrls = ['web' => '/hosting', 'nodejs' => '/nodejs', 'vps' => '/vps', 'email' => '/email-hosting'];
+$typeLabels = ['web' => 'Web hosting accounts', 'nodejs' => 'Node.js hosting accounts', 'vps' => 'VPS servers', 'email' => 'Email services'];
+$base = $typeUrls[$type] ?? '/hosting';
+$typeLabel = $typeLabels[$type] ?? 'Services';
 ?>
 <?= view('components.heading', [
     'title' => $title,
@@ -9,7 +12,7 @@ $base = $type === 'email' ? '/email-hosting' : '/hosting';
 ], null) ?>
 
 <div class="stats three">
-  <div class="stat"><a href="<?= url($base, ['status' => 'active']) ?>"><span>Active</span><strong><?= (int) $stats['active'] ?></strong><small><?= $type === 'email' ? 'Email services' : 'Web hosting accounts' ?></small></a></div>
+  <div class="stat"><a href="<?= url($base, ['status' => 'active']) ?>"><span>Active</span><strong><?= (int) $stats['active'] ?></strong><small><?= e($typeLabel) ?></small></a></div>
   <div class="stat"><a href="<?= url($base, ['status' => 'suspended']) ?>"><span>Suspended</span><strong><?= (int) $stats['suspended'] ?></strong><small>Needs attention</small></a></div>
   <div class="stat"><a href="<?= url($base, ['status' => 'provisioning_failed']) ?>"><span>Awaiting provisioning</span><strong><?= (int) $stats['pending'] ?></strong><small>Paid or failed</small></a></div>
 </div>

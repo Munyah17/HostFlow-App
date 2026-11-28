@@ -12,14 +12,19 @@ $pageTitle = $title ?? 'Dashboard';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
 <title><?= e($pageTitle) ?> — HostFlow · <?= e(setting('business_name')) ?></title>
+<script src="<?= asset('js/theme.js') ?>"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= asset('css/mockup-base.css') ?>">
 <link rel="stylesheet" href="<?= asset('css/app.css') ?>">
+<link rel="stylesheet" href="<?= asset('css/theme.css') ?>">
 </head>
 <body>
 <input class="nav-toggle" id="nav-toggle" type="checkbox" aria-hidden="true">
 <label class="backdrop" for="nav-toggle" aria-label="Close menu"></label>
 <aside class="sidebar" aria-label="Main navigation">
-  <div class="brand"><a href="<?= url(Auth::home()) ?>">◈ HostFlow</a><small><?= e(mb_strtoupper((string) setting('business_name'))) ?></small></div>
+  <div class="brand"><a href="<?= url(Auth::home()) ?>"><span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>HostFlow</a><small><?= e(mb_strtoupper((string) setting('business_name'))) ?></small></div>
   <nav class="nav" id="navigation">
     <?php $lastSection = null; ?>
     <?php foreach (Navigation::forRole($role) as $item): ?>
@@ -39,6 +44,7 @@ $pageTitle = $title ?? 'Dashboard';
       <strong id="breadcrumb"><?= e($pageTitle) ?></strong>
     </div>
     <div class="topright userbox">
+      <button type="button" class="theme-toggle" aria-label="Toggle dark mode"></button>
       <div class="who"><b><?= e($user['name'] ?? '') ?></b><small><?= e(Auth::ROLE_LABELS[$role] ?? '') ?></small></div>
       <form method="post" action="<?= url('/logout') ?>" class="inline">
         <?= csrf_field() ?>

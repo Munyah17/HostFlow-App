@@ -22,6 +22,16 @@ final class ServiceController extends Controller
         return $this->listing('email', 'Email hosting');
     }
 
+    public function nodejs(): string
+    {
+        return $this->listing('nodejs', 'Node.js hosting');
+    }
+
+    public function vps(): string
+    {
+        return $this->listing('vps', 'VPS');
+    }
+
     private function listing(string $type, string $title): string
     {
         $services = db()->fetchAll(

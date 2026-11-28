@@ -41,7 +41,7 @@ final class NotificationService
     public static function channels(): array
     {
         if (!isset(self::$channels['email'])) {
-            self::$channels = ['email' => new EmailChannel()] + self::$channels;
+            self::$channels = ['email' => new EmailChannel(), 'whatsapp' => new WhatsAppChannel()] + self::$channels;
         }
         return self::$channels;
     }

@@ -2,6 +2,8 @@
 $pending = in_array($d['status'], ['pending_payment', 'pending_registration'], true);
 $live = in_array($d['status'], ['active', 'expired'], true);
 $closed = in_array($d['status'], ['transferred_away', 'cancelled'], true);
+$apiMode = \App\Services\Domains\RegistrarRegistry::apiEnabled();
+$registrarLabel = \App\Services\Domains\RegistrarRegistry::current()->label();
 ?>
 <?= view('components.heading', [
     'title' => $d['domain'],
@@ -10,12 +12,12 @@ $closed = in_array($d['status'], ['transferred_away', 'cancelled'], true);
 ], null) ?>
 
 <div class="stats three">
-  <div class="stat"><span>Status</span><strong class="stat-badge"><?= badge($d['status']) ?></strong><small><?= $d['registrar'] ?: 'Registrar not recorded' ?></small></div>
+  <div class="stat"><span>Status</span><strong class="stat-badge"><?= badge($d['status']) ?></strong><small><?= $d['registrar'] ? e($d['registrar']) : 'Registrar not recorded' ?></small></div>
   <div class="stat"><span>Registered</span><strong><?= date_fmt($d['registered_at']) ?></strong><small><?= $d['registrar_reference'] ? 'Ref ' . e($d['registrar_reference']) : '' ?></small></div>
   <div class="stat"><span>Expiry</span><strong><?= date_fmt($d['expiry_date']) ?></strong><small><?= $d['auto_renew'] ? 'Auto-renew invoicing on' : 'Auto-renew off' ?></small></div>
 </div>
 
-<?php if ($d['status'] === 'pending_registration'): ?><div class="alert warning"><b>Awaiting registration:</b> payment received — register this domain at the registrar, then mark it registered below.</div><?php endif; ?>
+<?php if ($d['status'] === 'pending_registration'): ?><div class="alert warning"><b>Awaiting registration:</b> payment received — <?= $apiMode ? 'register via the ' . e($registrarLabel) . ' API below (or it happens automatically via the job queue).' : 'register this domain at the registrar, then mark it registered below.' ?></div><?php endif; ?>
 <?php if ($d['status'] === 'pending_payment'): ?><div class="alert info">Awaiting payment of the registration invoice.</div><?php endif; ?>
 <?php if ($d['status'] === 'expired'): ?><div class="alert error"><b>Expired</b> <?= date_fmt($d['expiry_date']) ?> — the client can still renew; after the registrar grace period it may be released.</div><?php endif; ?>
 
@@ -35,6 +37,12 @@ $closed = in_array($d['status'], ['transferred_away', 'cancelled'], true);
     <?php if (!$closed): ?>
     <h4>Actions</h4>
     <div class="actions">
+      <?php if ($apiMode && $pending): ?>
+        <form method="post" action="<?= url('/domains/' . $d['id'] . '/api-register') ?>" class="inline" data-confirm="Register <?= e($d['domain']) ?> at <?= e($registrarLabel) ?> NOW? This spends registrar credit." data-confirm-style="primary"><?= csrf_field() ?><button class="btn primary">Register via API</button></form>
+      <?php endif; ?>
+      <?php if ($apiMode && $live): ?>
+        <form method="post" action="<?= url('/domains/' . $d['id'] . '/api-sync') ?>" class="inline" data-confirm="Sync expiry, nameservers and status from <?= e($registrarLabel) ?>?" data-confirm-style="primary"><?= csrf_field() ?><button class="btn ghost">Sync from registrar</button></form>
+      <?php endif; ?>
       <?php if ($live): ?>
         <form method="post" action="<?= url('/domains/' . $d['id'] . '/renew') ?>" class="inline" data-confirm="Generate the renewal invoice now?" data-confirm-style="primary"><?= csrf_field() ?><button class="btn primary">Invoice renewal</button></form>
         <form method="post" action="<?= url('/domains/' . $d['id'] . '/status') ?>" class="inline" data-confirm="Mark this domain as transferred away to another registrar?"><?= csrf_field() ?><input type="hidden" name="status" value="transferred_away"><button class="btn ghost">Transferred away</button></form>
@@ -42,7 +50,7 @@ $closed = in_array($d['status'], ['transferred_away', 'cancelled'], true);
       <form method="post" action="<?= url('/domains/' . $d['id'] . '/status') ?>" class="inline" data-confirm="Cancel this domain record?"><?= csrf_field() ?><input type="hidden" name="status" value="cancelled"><button class="btn danger">Cancel domain</button></form>
     </div>
 
-    <?php if ($pending): ?>
+    <?php if ($pending && !$apiMode): ?>
     <form method="post" action="<?= url('/domains/' . $d['id'] . '/register') ?>" class="action-section" data-confirm="Mark this domain as registered at the registrar?" data-confirm-style="primary">
       <?= csrf_field() ?>
       <h4>Mark as registered</h4>

@@ -56,3 +56,12 @@
     <?php endif; ?>
   </div>
 </div>
+
+<?php if (!empty($whatsNew)): ?>
+<div class="card">
+  <div class="card-head"><h3>What's new · v<?= e($whatsNew['version']) ?></h3><small class="muted"><?= e($whatsNew['date']) ?></small></div>
+  <ul class="small" style="margin:0;padding-left:18px;line-height:1.7">
+    <?php foreach ($whatsNew['items'] as $item): ?><li><?= e($item) ?></li><?php endforeach; ?>
+  </ul>
+</div>
+<?php endif; ?>

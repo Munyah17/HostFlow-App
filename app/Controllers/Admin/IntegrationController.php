@@ -8,6 +8,7 @@ use App\Controllers\Controller;
 use App\Core\Crypto;
 use App\Core\Request;
 use App\Services\Hosting\ProviderRegistry;
+use App\Services\Hosting\ServerCapabilities;
 use App\Services\ProvisioningService;
 use App\Services\SyncService;
 
@@ -120,6 +121,31 @@ final class IntegrationController extends Controller
             'error' => $error,
             'customers' => db()->fetchAll('SELECT id, full_name, business_name FROM customers ORDER BY business_name, full_name'),
             'plans' => db()->fetchAll("SELECT id, name, type FROM hosting_plans WHERE status IN ('active','hidden') AND provider_id = ? ORDER BY type, name", [$id]),
+        ]);
+    }
+
+    /** Scan the server for available runtimes/tools (PHP, Python, Node.js, nginx...) and cache the result. */
+    public function capabilities(int $id): string
+    {
+        $provider = $this->findOrFail('hosting_providers', $id);
+        $caps = null;
+        $error = null;
+        try {
+            $caps = ServerCapabilities::scan(ProviderRegistry::make($provider));
+            db()->update('hosting_providers', [
+                'capabilities' => json_encode($caps),
+                'capabilities_scanned_at' => now(),
+            ], 'id = :id', ['id' => $id]);
+            audit('provider.capabilities_scanned', 'provider', $id);
+        } catch (\Throwable $e) {
+            $error = $e->getMessage();
+        }
+        return $this->view('admin.integrations.capabilities', [
+            'title' => $provider['name'] . ' · capabilities',
+            'provider' => $provider,
+            'caps' => $caps,
+            'fit' => $caps ? ServerCapabilities::productFit($caps) : [],
+            'error' => $error,
         ]);
     }
 

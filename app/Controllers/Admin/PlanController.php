@@ -11,9 +11,10 @@ use App\Services\Hosting\ProviderRegistry;
 final class PlanController extends Controller
 {
     private const RULES = [
-        'type' => 'required|in:web,email',
+        'type' => 'required|in:web,email,nodejs,vps',
         'name' => 'required|max:120',
         'description' => 'max:2000',
+        'tagline' => 'max:120',
         'price_monthly' => 'numeric|min:0|max:999999',
         'price_quarterly' => 'numeric|min:0|max:999999',
         'price_semiannual' => 'numeric|min:0|max:999999',
@@ -236,6 +237,7 @@ final class PlanController extends Controller
             'type' => $d['type'],
             'name' => $d['name'],
             'description' => $d['description'] ?: null,
+            'tagline' => $d['tagline'] ?? null,
             'price_monthly' => $d['price_monthly'] !== '' ? $d['price_monthly'] : null,
             'price_quarterly' => $d['price_quarterly'] !== '' ? $d['price_quarterly'] : null,
             'price_semiannual' => $d['price_semiannual'] !== '' ? $d['price_semiannual'] : null,

@@ -1,3 +1,6 @@
+<?php
+$apiMode = \App\Services\Domains\RegistrarRegistry::apiEnabled();
+?>
 <?= view('components.heading', [
     'title' => 'Register a domain',
     'subtitle' => 'Enter the domain you want — we register it as soon as the invoice is paid',
@@ -13,9 +16,10 @@
     <form method="post" action="<?= url('/client/domains/order') ?>">
       <?= csrf_field() ?>
       <label class="field"><span>Domain *</span>
-        <input type="text" name="domain" value="<?= e(old('domain')) ?>" required placeholder="yourdomain.co.zw" maxlength="253">
+        <input type="text" name="domain" id="domain-input" value="<?= e(old('domain')) ?>" required placeholder="yourdomain.co.zw" maxlength="253">
         <?= field_error('domain') ?>
         <small class="help">The extension sets the price — see the list on the right.</small>
+        <span id="domain-availability" class="small" style="display:block;margin-top:4px"></span>
       </label>
       <label class="field"><span>Years *</span>
         <select name="years">
@@ -39,4 +43,30 @@
     </table></div>
   </div>
 </div>
+<?php endif; ?>
+
+<?php if ($apiMode): ?>
+<script>
+(function () {
+  var input = document.getElementById('domain-input');
+  var out = document.getElementById('domain-availability');
+  var timer = null;
+  function check() {
+    var domain = input.value.trim().toLowerCase();
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) { out.textContent = ''; return; }
+    out.textContent = 'Checking availability…';
+    fetch('<?= url('/client/domains/check') ?>?domain=' + encodeURIComponent(domain))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) { out.textContent = d.error || ''; return; }
+        if (d.available === true) { out.innerHTML = '<span style="color:green">✓ Available' + (d.price ? ' — ' + d.price : '') + '</span>'; }
+        else if (d.available === false) { out.innerHTML = '<span style="color:red">✗ Not available' + (d.message ? ' — ' + d.message : '') + '</span>'; }
+        else { out.textContent = d.message || 'Availability will be confirmed after payment.'; }
+      })
+      .catch(function () { out.textContent = ''; });
+  }
+  input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(check, 600); });
+  input.addEventListener('blur', check);
+})();
+</script>
 <?php endif; ?>

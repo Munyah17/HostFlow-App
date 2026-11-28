@@ -23,6 +23,7 @@
         <td class="text-right">
           <div class="actions end">
             <a class="btn small ghost" href="<?= url('/integrations/providers/' . $p['id'] . '/accounts') ?>">Accounts</a>
+            <a class="btn small ghost" href="<?= url('/integrations/providers/' . $p['id'] . '/capabilities') ?>">Capabilities</a>
             <a class="btn small ghost" href="<?= url('/integrations/providers/edit/' . $p['id']) ?>">Edit</a>
             <form method="post" action="<?= url('/integrations/providers/' . $p['id'] . '/test') ?>" class="inline"><?= csrf_field() ?><button class="btn small ghost" type="submit">Test</button></form>
           </div>

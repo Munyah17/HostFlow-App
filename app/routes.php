@@ -20,6 +20,9 @@ return function (Router $r): void {
     $r->post('/order/{id}', [PublicController::class, 'order']);
     $r->post('/webhooks/paynow', [PublicController::class, 'paynowWebhook'], ['nocsrf']);
     $r->post('/webhooks/gateway/{gateway}', [PublicController::class, 'gatewayWebhook'], ['nocsrf']);
+    $r->get('/webhooks/whatsapp', [\App\Controllers\Webhook\WhatsAppController::class, 'verify'], ['nocsrf']);
+    $r->post('/webhooks/whatsapp', [\App\Controllers\Webhook\WhatsAppController::class, 'receive'], ['nocsrf']);
+    $r->post('/deploy/hook', [PublicController::class, 'deployHook'], ['nocsrf']);
     $r->get('/cron/run', [PublicController::class, 'webCron']);
 
     // Authentication
@@ -50,12 +53,16 @@ return function (Router $r): void {
         $r->post('/customers/{id}/portal-access', [Admin\CustomerController::class, 'portalAccess']);
 
         $r->get('/hosting', [Admin\ServiceController::class, 'web']);
+        $r->get('/nodejs', [Admin\ServiceController::class, 'nodejs']);
+        $r->get('/vps', [Admin\ServiceController::class, 'vps']);
         $r->get('/email-hosting', [Admin\ServiceController::class, 'email']);
         $r->get('/hosting/create', [Admin\ServiceController::class, 'create']);
         $r->post('/hosting', [Admin\ServiceController::class, 'store']);
         $r->get('/hosting/view/{id}', [Admin\ServiceController::class, 'show']);
         $r->post('/hosting/update/{id}', [Admin\ServiceController::class, 'update']);
         $r->post('/hosting/{id}/provision', [Admin\ServiceController::class, 'provision']);
+        $r->post('/hosting/{id}/vps-provision', [Admin\ServiceController::class, 'vpsProvision']);
+        $r->post('/hosting/{id}/vps-details', [Admin\ServiceController::class, 'vpsDetails']);
         $r->post('/hosting/{id}/suspend', [Admin\ServiceController::class, 'suspend']);
         $r->post('/hosting/{id}/unsuspend', [Admin\ServiceController::class, 'unsuspend']);
         $r->post('/hosting/{id}/change-plan', [Admin\ServiceController::class, 'changePlan']);
@@ -72,6 +79,8 @@ return function (Router $r): void {
         $r->get('/domains/view/{id}', [Admin\DomainController::class, 'show']);
         $r->post('/domains/update/{id}', [Admin\DomainController::class, 'update']);
         $r->post('/domains/{id}/register', [Admin\DomainController::class, 'register']);
+        $r->post('/domains/{id}/api-register', [Admin\DomainController::class, 'apiRegister']);
+        $r->post('/domains/{id}/api-sync', [Admin\DomainController::class, 'apiSync']);
         $r->post('/domains/{id}/renew', [Admin\DomainController::class, 'renew']);
         $r->post('/domains/{id}/status', [Admin\DomainController::class, 'setStatus']);
         $r->get('/domains/pricing', [Admin\DomainController::class, 'pricing']);
@@ -107,12 +116,26 @@ return function (Router $r): void {
         $r->post('/automation/run', [Admin\AutomationController::class, 'runNow'], ['super']);
         $r->post('/automation/notifications/{id}/retry', [Admin\AutomationController::class, 'retryNotification']);
 
+        $r->get('/backups', [Admin\BackupController::class, 'index'], ['super']);
+        $r->post('/backups/create', [Admin\BackupController::class, 'create'], ['super']);
+        $r->get('/backups/{id}/download', [Admin\BackupController::class, 'download'], ['super']);
+        $r->post('/backups/{id}/delete', [Admin\BackupController::class, 'delete'], ['super']);
+
+        $r->get('/queue', [Admin\QueueController::class, 'index'], ['super']);
+        $r->post('/queue/{id}/retry', [Admin\QueueController::class, 'retry'], ['super']);
+        $r->post('/queue/run-automation', [Admin\QueueController::class, 'runAutomation'], ['super']);
+        $r->get('/ai-usage', [Admin\AiUsageController::class, 'index'], ['super']);
+
         $r->get('/support', [Admin\SupportController::class, 'index']);
         $r->get('/support/create', [Admin\SupportController::class, 'create']);
         $r->post('/support', [Admin\SupportController::class, 'store']);
         $r->get('/support/tickets/{id}', [Admin\SupportController::class, 'show']);
         $r->post('/support/tickets/{id}/reply', [Admin\SupportController::class, 'reply']);
         $r->post('/support/tickets/{id}/update', [Admin\SupportController::class, 'update']);
+
+        $r->get('/whatsapp', [Admin\WhatsAppController::class, 'index']);
+        $r->get('/whatsapp/{phone}', [Admin\WhatsAppController::class, 'show']);
+        $r->post('/whatsapp/{phone}/reply', [Admin\WhatsAppController::class, 'reply']);
 
         $r->get('/reports', [Admin\ReportController::class, 'index']);
 
@@ -130,6 +153,7 @@ return function (Router $r): void {
         $r->post('/integrations/providers/update/{id}', [Admin\IntegrationController::class, 'update']);
         $r->post('/integrations/providers/{id}/test', [Admin\IntegrationController::class, 'test']);
         $r->get('/integrations/providers/{id}/accounts', [Admin\IntegrationController::class, 'accounts']);
+        $r->get('/integrations/providers/{id}/capabilities', [Admin\IntegrationController::class, 'capabilities']);
         $r->post('/integrations/providers/{id}/sync', [Admin\IntegrationController::class, 'sync']);
         $r->post('/integrations/providers/{id}/import', [Admin\IntegrationController::class, 'import']);
 
@@ -152,16 +176,28 @@ return function (Router $r): void {
     $r->group(['middleware' => ['client'], 'prefix' => '/client'], function (Router $r) {
         $r->get('/', [Client\DashboardController::class, 'index']);
         $r->get('/services', [Client\ServiceController::class, 'web']);
+        $r->get('/nodejs', [Client\ServiceController::class, 'nodejs']);
+        $r->get('/vps', [Client\ServiceController::class, 'vps']);
         $r->get('/email', [Client\ServiceController::class, 'email']);
         $r->get('/services/{id}', [Client\ServiceController::class, 'show']);
         $r->post('/services/{id}/renew', [Client\ServiceController::class, 'renew']);
         $r->post('/services/{id}/change-plan', [Client\ServiceController::class, 'changePlan']);
         $r->post('/services/{id}/login', [Client\ServiceController::class, 'login']);
         $r->get('/domains', [Client\DomainController::class, 'index']);
+        $r->get('/domains/check', [Client\DomainController::class, 'check']);
         $r->get('/domains/order', [Client\DomainController::class, 'order']);
         $r->post('/domains/order', [Client\DomainController::class, 'store']);
         $r->get('/domains/{id}', [Client\DomainController::class, 'show']);
         $r->post('/domains/{id}/renew', [Client\DomainController::class, 'renew']);
+        $r->get('/backups', [Client\BackupController::class, 'index']);
+        $r->post('/backups', [Client\BackupController::class, 'create']);
+        $r->get('/backups/{id}/download', [Client\BackupController::class, 'download']);
+        $r->get('/migrate', [Client\BackupController::class, 'guide']);
+        $r->get('/ai', [Client\AiController::class, 'index']);
+        $r->post('/ai/chat', [Client\AiController::class, 'chat']);
+        $r->post('/ai/keys', [Client\AiController::class, 'saveKey']);
+        $r->post('/ai/keys/{id}/delete', [Client\AiController::class, 'deleteKey']);
+        $r->post('/ai/conversations/{id}/delete', [Client\AiController::class, 'deleteConversation']);
         $r->get('/order', [Client\OrderController::class, 'index']);
         $r->post('/order', [Client\OrderController::class, 'store']);
         $r->get('/invoices', [Client\InvoiceController::class, 'index']);
