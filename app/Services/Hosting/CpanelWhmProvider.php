@@ -61,7 +61,7 @@ final class CpanelWhmProvider implements HostingProviderInterface
             }
             $privileges = $flat;
         }
-        $required = ['list-accts', 'acct-summary', 'create-acct', 'suspend-acct', 'upgrade-account', 'kill-acct', 'create-user-session'];
+        $required = ['list-accts', 'acct-summary', 'create-acct', 'suspend-acct', 'upgrade-account', 'kill-acct', 'create-user-session', 'list-pkgs', 'add-pkg', 'edit-pkg', 'cpanel-api'];
         $missing = [];
         if (empty($privileges['all'])) {
             foreach ($required as $acl) {
