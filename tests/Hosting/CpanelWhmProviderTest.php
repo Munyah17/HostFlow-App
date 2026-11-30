@@ -65,6 +65,66 @@ final class CpanelWhmProviderTest extends TestCase
         $this->assertStringContainsString('Could not find function', $res->message);
     }
 
+    public function testCpanelApi2SingleFilterUsesUnnumberedKeysAndOneEnableFlag(): void
+    {
+        $q = $this->captureApi2Query(
+            'Email',
+            'listpopswithdisk',
+            ['domain' => 'example.com'],
+            [['column' => 'diskquota', 'term' => 350, 'type' => 'lt_handle_unlimited']],
+        );
+        $this->assertSame('example.com', $q['domain'] ?? null);
+        $this->assertSame('1', (string) ($q['api2_filter'] ?? ''));
+        $this->assertSame('diskquota', $q['api2_filter_column'] ?? null);
+        $this->assertSame('350', (string) ($q['api2_filter_term'] ?? ''));
+        $this->assertSame('lt_handle_unlimited', $q['api2_filter_type'] ?? null);
+        $this->assertArrayNotHasKey('api2_filter_column_0', $q);
+    }
+
+    public function testCpanelApi2MultipleFiltersShareOneEnableFlag(): void
+    {
+        $q = $this->captureApi2Query(
+            'Email',
+            'listpopswithdisk',
+            ['domain' => 'example.com'],
+            [
+                ['column' => 'diskquota', 'term' => 100, 'type' => 'gt_handle_unlimited'],
+                ['column' => 'email', 'term' => 'com', 'type' => 'contains'],
+            ],
+        );
+        $this->assertSame('1', (string) ($q['api2_filter'] ?? ''));
+        $this->assertSame(1, substr_count(http_build_query($q), 'api2_filter='));
+        $this->assertArrayNotHasKey('api2_filter_column', $q);
+        $this->assertSame('diskquota', $q['api2_filter_column_0'] ?? null);
+        $this->assertSame('100', (string) ($q['api2_filter_term_0'] ?? ''));
+        $this->assertSame('gt_handle_unlimited', $q['api2_filter_type_0'] ?? null);
+        $this->assertSame('email', $q['api2_filter_column_1'] ?? null);
+        $this->assertSame('com', $q['api2_filter_term_1'] ?? null);
+        $this->assertSame('contains', $q['api2_filter_type_1'] ?? null);
+        $this->assertArrayNotHasKey('api_filter_column_0', $q);
+    }
+
+    public function testCpanelApi2SortUsesNumericOneZeroFlags(): void
+    {
+        $q = $this->captureApi2Query(
+            'Stats',
+            'lastvisitors',
+            ['domain' => 'example.com'],
+            [],
+            ['column' => 'ip', 'method' => 'ipv4', 'reverse' => true],
+        );
+        $this->assertSame('1', (string) ($q['api2_sort'] ?? ''));
+        $this->assertSame('ip', $q['api2_sort_column'] ?? null);
+        $this->assertSame('ipv4', $q['api2_sort_method'] ?? null);
+        $this->assertSame('1', (string) ($q['api2_sort_reverse'] ?? ''));
+        $this->assertNotSame('true', (string) ($q['api2_sort_reverse'] ?? ''));
+    }
+
+    public function testApi2FilterSortParamsOmitsEmptySets(): void
+    {
+        $this->assertSame([], CpanelWhmProvider::api2FilterSortParams([], null));
+    }
+
     public function testCpanelUapiPrefersUapiCpanelThenCpanelProxyVersion3(): void
     {
         $calls = [];
@@ -148,6 +208,28 @@ final class CpanelWhmProviderTest extends TestCase
         $res = $provider->cpanelUapi('Nodejs', 'nodejs_get_installed_versions');
         $this->assertTrue($res->success, $res->message);
         $this->assertSame(['22.11.0'], $res->data);
+    }
+
+    /** @return array<string, mixed> */
+    private function captureApi2Query(string $module, string $func, array $params, array $filters = [], ?array $sort = null): array
+    {
+        $seen = [];
+        $provider = $this->provider(function (string $url) use (&$seen): array {
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $seen);
+            return ['status' => 200, 'body' => json_encode([
+                'metadata' => ['result' => 1, 'reason' => 'OK'],
+                'data' => [
+                    'cpanelresult' => [
+                        'apiversion' => 2,
+                        'event' => ['result' => 1],
+                        'data' => [],
+                    ],
+                ],
+            ]), 'error' => null];
+        });
+        $res = $provider->cpanelApi2($module, $func, $params, null, $filters, $sort);
+        $this->assertTrue($res->success, $res->message);
+        return $seen;
     }
 
     private function provider(callable $http, string $username = 'globalsp'): CpanelWhmProvider

@@ -410,21 +410,27 @@ final class CpanelWhmProvider implements HostingProviderInterface
      * API 2 is deprecated; use UAPI when the function exists. Kept as a fallback
      * for CloudLinux selectors that still only register API 2 modules.
      *
+     * Filter/sort use the official `api2_*` query params (booleans are 1/0).
+     * Multiple filters share one `api2_filter=1` and suffix `_0`, `_1`, …
+     *
      *   /json-api/cpanel?api.version=1&cpanel_jsonapi_user=…&cpanel_jsonapi_apiversion=2&…
+     *
+     * @param list<array{column:string,term?:string|int,type?:string}> $filters
+     * @param array{column:string,method?:string,reverse?:bool|int}|null $sort
      */
-    public function cpanelApi2(string $module, string $func, array $params = [], ?string $asUser = null): ProviderResult
+    public function cpanelApi2(string $module, string $func, array $params = [], ?string $asUser = null, array $filters = [], ?array $sort = null): ProviderResult
     {
         $user = $this->resolveCpanelUser($asUser);
         if ($user === null) {
             return ProviderResult::fail('A cPanel account is required to call API 2 (WHM user "' . $this->username . '" is not a cPanel user).');
         }
 
-        $res = $this->call('cpanel', [
+        $res = $this->call('cpanel', self::coerceApi2Flags([
             'cpanel_jsonapi_user' => $user,
             'cpanel_jsonapi_apiversion' => 2,
             'cpanel_jsonapi_module' => $module,
             'cpanel_jsonapi_func' => $func,
-        ] + $params, 30);
+        ] + $params + self::api2FilterSortParams($filters, $sort)), 30);
         if (!$res->success) {
             return $res;
         }
@@ -451,6 +457,61 @@ final class CpanelWhmProvider implements HostingProviderInterface
             return ProviderResult::ok('OK', $cpanel['data'] ?? []);
         }
         return ProviderResult::fail('cPanel API 2 ' . $module . '::' . $func . ' failed: ' . (is_array($reason) ? implode('; ', $reason) : (string) ($reason ?: 'unknown error')));
+    }
+
+    /**
+     * Official cPanel API 2 filter/sort query params.
+     * One filter uses unnumbered keys; two or more use `_0`, `_1` and a single `api2_filter`.
+     *
+     * @param list<array{column:string,term?:string|int,type?:string}> $filters
+     * @param array{column:string,method?:string,reverse?:bool|int}|null $sort
+     * @return array<string, int|string>
+     */
+    public static function api2FilterSortParams(array $filters, ?array $sort = null): array
+    {
+        $out = [];
+        $filters = array_values(array_filter($filters, static fn ($f) => is_array($f) && ($f['column'] ?? '') !== ''));
+        if ($filters) {
+            $out['api2_filter'] = 1;
+            $numbered = count($filters) > 1;
+            foreach ($filters as $i => $f) {
+                $suffix = $numbered ? '_' . $i : '';
+                $out['api2_filter_column' . $suffix] = (string) $f['column'];
+                if (array_key_exists('term', $f) && $f['term'] !== null) {
+                    $out['api2_filter_term' . $suffix] = (string) $f['term'];
+                }
+                if (($f['type'] ?? '') !== '') {
+                    $out['api2_filter_type' . $suffix] = (string) $f['type'];
+                }
+            }
+        }
+        if (is_array($sort) && ($sort['column'] ?? '') !== '') {
+            $out['api2_sort'] = 1;
+            $out['api2_sort_column'] = (string) $sort['column'];
+            if (($sort['method'] ?? '') !== '') {
+                $out['api2_sort_method'] = (string) $sort['method'];
+            }
+            if (array_key_exists('reverse', $sort)) {
+                $out['api2_sort_reverse'] = self::api2Bool($sort['reverse']);
+            }
+        }
+        return $out;
+    }
+
+    /** cPanel & WHM APIs accept 1/0, not PHP true/false. */
+    private static function coerceApi2Flags(array $params): array
+    {
+        foreach (['api2_filter', 'api2_sort', 'api2_sort_reverse'] as $key) {
+            if (array_key_exists($key, $params)) {
+                $params[$key] = self::api2Bool($params[$key]);
+            }
+        }
+        return $params;
+    }
+
+    private static function api2Bool(mixed $value): int
+    {
+        return ($value === true || $value === 1 || $value === '1') ? 1 : 0;
     }
 
     // ------------------------------------------------------------ transport
