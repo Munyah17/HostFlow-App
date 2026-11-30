@@ -23,6 +23,9 @@ final class CpanelWhmProvider implements HostingProviderInterface
     /** @var callable(string $url, array $headers, int $timeout): array{status:int, body:string, error:?string} */
     private $http;
 
+    /** Cached cPanel account used for UAPI / API 2 probes when the WHM user is root. */
+    private ?string $cpanelUser = null;
+
     public function __construct(
         private string $hostname,
         private string $username,
@@ -358,34 +361,61 @@ final class CpanelWhmProvider implements HostingProviderInterface
     }
 
     /**
-     * Probe a cPanel UAPI module through the WHM `cpanel` proxy (API version 3).
-     * Used to detect CloudLinux/cPanel selectors (Python, Node.js, Ruby, Composer).
-     * `$asUser` must be a cPanel account; root is not valid, so we fall back to
-     * the first account on the server when the WHM username is root.
+     * Call a cPanel UAPI function through WHM (port 2087, API token auth — no cpsess).
+     *
+     * Prefers WHM API 1 `uapi_cpanel`, then the `cpanel` proxy with
+     * `cpanel_jsonapi_apiversion=3`. Both require a cPanel account username
+     * (root is invalid). See https://api.docs.cpanel.net/cpanel/introduction
      */
     public function cpanelUapi(string $module, string $func, array $params = [], ?string $asUser = null): ProviderResult
     {
-        $user = strtolower(trim((string) ($asUser ?? $this->username)));
-        if ($user === '' || $user === 'root') {
-            $accts = $this->listAccounts();
-            $user = '';
-            if ($accts->success) {
-                foreach ((array) $accts->data as $acct) {
-                    $candidate = strtolower((string) ($acct['username'] ?? ''));
-                    if ($candidate !== '' && $candidate !== 'root') {
-                        $user = $candidate;
-                        break;
-                    }
-                }
+        $user = $this->resolveCpanelUser($asUser);
+        if ($user === null) {
+            return ProviderResult::fail('A cPanel account is required to call UAPI (WHM user "' . $this->username . '" is not a cPanel user).');
+        }
+
+        $preferred = $this->call('uapi_cpanel', [
+            'cpanel.user' => $user,
+            'cpanel.module' => $module,
+            'cpanel.function' => $func,
+        ] + $params, 30);
+        if ($preferred->success) {
+            $unwrapped = $this->unwrapUapi($preferred->data, $module, $func);
+            if ($unwrapped->success) {
+                return $unwrapped;
             }
-            if ($user === '') {
-                return ProviderResult::fail('A cPanel account is required to call UAPI (WHM user "' . $this->username . '" is not a cPanel user).');
-            }
+        }
+
+        $legacy = $this->call('cpanel', [
+            'cpanel_jsonapi_user' => $user,
+            'cpanel_jsonapi_apiversion' => 3,
+            'cpanel_jsonapi_module' => $module,
+            'cpanel_jsonapi_func' => $func,
+        ] + $params, 30);
+        if ($legacy->success) {
+            return $this->unwrapUapi($legacy->data, $module, $func);
+        }
+
+        return $preferred->success ? $this->unwrapUapi($preferred->data, $module, $func) : $legacy;
+    }
+
+    /**
+     * Call a cPanel API 2 function through WHM `cpanel` (`cpanel_jsonapi_apiversion=2`).
+     * API 2 is deprecated; use UAPI when the function exists. Kept as a fallback
+     * for CloudLinux selectors that still only register API 2 modules.
+     *
+     *   /json-api/cpanel?api.version=1&cpanel_jsonapi_user=…&cpanel_jsonapi_apiversion=2&…
+     */
+    public function cpanelApi2(string $module, string $func, array $params = [], ?string $asUser = null): ProviderResult
+    {
+        $user = $this->resolveCpanelUser($asUser);
+        if ($user === null) {
+            return ProviderResult::fail('A cPanel account is required to call API 2 (WHM user "' . $this->username . '" is not a cPanel user).');
         }
 
         $res = $this->call('cpanel', [
             'cpanel_jsonapi_user' => $user,
-            'cpanel_jsonapi_apiversion' => 3,
+            'cpanel_jsonapi_apiversion' => 2,
             'cpanel_jsonapi_module' => $module,
             'cpanel_jsonapi_func' => $func,
         ] + $params, 30);
@@ -395,27 +425,76 @@ final class CpanelWhmProvider implements HostingProviderInterface
 
         $data = is_array($res->data) ? $res->data : [];
         $cpanel = (array) ($data['cpanelresult'] ?? $data);
-        $result = $cpanel['result'] ?? null;
+        $error = $cpanel['error'] ?? null;
+        $event = is_array($cpanel['event'] ?? null) ? $cpanel['event'] : [];
+        $eventResult = $event['result'] ?? null;
+        $reason = $error ?? ($event['reason'] ?? null);
+
+        if ($error !== null && $error !== '') {
+            return ProviderResult::fail('cPanel API 2 ' . $module . '::' . $func . ' failed: ' . (is_array($error) ? implode('; ', $error) : (string) $error));
+        }
+        if ($eventResult !== null) {
+            if ((int) $eventResult !== 1) {
+                return ProviderResult::fail('cPanel API 2 ' . $module . '::' . $func . ' failed: ' . (is_array($reason) ? implode('; ', $reason) : (string) ($reason ?: 'unknown error')));
+            }
+            return ProviderResult::ok('OK', $cpanel['data'] ?? []);
+        }
+        // Official API 2 payloads include apiversion=2 and/or a data list. Do not
+        // treat a UAPI-shaped cpanelresult (result.status) as API 2 success.
+        if ((int) ($cpanel['apiversion'] ?? 0) === 2 || array_key_exists('data', $cpanel)) {
+            return ProviderResult::ok('OK', $cpanel['data'] ?? []);
+        }
+        return ProviderResult::fail('cPanel API 2 ' . $module . '::' . $func . ' failed: ' . (is_array($reason) ? implode('; ', $reason) : (string) ($reason ?: 'unknown error')));
+    }
+
+    // ------------------------------------------------------------ transport
+
+    /**
+     * Resolve a cPanel account username for UAPI / API 2. Root is not a cPanel
+     * user, so we pick the first account on the server in that case.
+     */
+    private function resolveCpanelUser(?string $asUser = null): ?string
+    {
+        $user = strtolower(trim((string) ($asUser ?? $this->cpanelUser ?? $this->username)));
+        if ($user !== '' && $user !== 'root') {
+            return $this->cpanelUser = $user;
+        }
+        $accts = $this->listAccounts();
+        if ($accts->success) {
+            foreach ((array) $accts->data as $acct) {
+                $candidate = strtolower((string) ($acct['username'] ?? ''));
+                if ($candidate !== '' && $candidate !== 'root') {
+                    return $this->cpanelUser = $candidate;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Unwrap UAPI output from `uapi_cpanel` (`data.uapi`) or `cpanel` (`data.cpanelresult.result`). */
+    private function unwrapUapi(mixed $raw, string $module, string $func): ProviderResult
+    {
+        $data = is_array($raw) ? $raw : [];
+        $uapi = $data['uapi'] ?? null;
+        if (is_array($uapi) && (int) ($uapi['status'] ?? 0) === 1) {
+            return ProviderResult::ok('OK', $uapi['data'] ?? []);
+        }
+        $cpanel = (array) ($data['cpanelresult'] ?? $data);
+        $result = $cpanel['result'] ?? $uapi;
         if (is_array($result) && array_is_list($result) && isset($result[0]) && is_array($result[0])) {
             $result = $result[0];
         }
         if (is_array($result) && (int) ($result['status'] ?? 0) === 1) {
             return ProviderResult::ok('OK', $result['data'] ?? []);
         }
-        $uapi = $data['uapi'] ?? $cpanel['uapi'] ?? null;
-        if (is_array($uapi) && (int) ($uapi['status'] ?? 0) === 1) {
-            return ProviderResult::ok('OK', $uapi['data'] ?? []);
-        }
-
         $errors = is_array($result) ? ($result['errors'] ?? null) : null;
-        $reason = $errors ?? ($cpanel['error'] ?? 'unknown error');
+        $reason = $errors ?? ($cpanel['error'] ?? (is_array($uapi) ? ($uapi['errors'] ?? null) : null) ?? 'unknown error');
         return ProviderResult::fail('cPanel UAPI ' . $module . '::' . $func . ' failed: ' . (is_array($reason) ? implode('; ', $reason) : (string) $reason));
     }
 
-    // ------------------------------------------------------------ transport
-
     /**
      * Call a WHM API 1 function and validate the response envelope.
+     * Token auth uses /json-api/{function}?api.version=1 on port 2087 (no cpsess).
      */
     public function call(string $function, array $params = [], int $timeout = 45): ProviderResult
     {

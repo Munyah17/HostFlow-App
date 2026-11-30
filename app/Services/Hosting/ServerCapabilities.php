@@ -40,17 +40,20 @@ final class ServerCapabilities
             $caps['php'] = ['label' => 'PHP (MultiPHP)', 'status' => 'unknown', 'detail' => $php->message];
         }
 
-        // ---- Selectors via cPanel UAPI ----
+        // ---- Selectors: UAPI first, then deprecated cPanel API 2 (CloudLinux) ----
         $caps['python'] = self::selectorProbe($provider, 'Python (CloudLinux Selector)', [
             ['LangPython', 'python_get_installed_versions'],
             ['LangPython', 'python_get_vhost_versions'],
+            ['PythonSelector', 'installed'],
         ]);
         $caps['nodejs'] = self::selectorProbe($provider, 'Node.js (cPanel/CloudLinux Selector)', [
             ['Nodejs', 'nodejs_get_installed_versions'],
             ['LangNodejs', 'nodejs_get_installed_versions'],
+            ['NodejsSelector', 'installed'],
         ]);
         $caps['ruby'] = self::selectorProbe($provider, 'Ruby (CloudLinux Selector)', [
             ['LangRuby', 'ruby_get_installed_versions'],
+            ['RubySelector', 'installed'],
         ]);
         $caps['composer'] = self::selectorProbe($provider, 'Composer', [
             ['LangComposer', 'composer_get_installed_versions'],
@@ -74,28 +77,44 @@ final class ServerCapabilities
         return $caps;
     }
 
-    /** Try each [module, func] probe; first success wins. */
+    /**
+     * Try each [module, func] probe; first success wins.
+     * Prefers UAPI (official), then cPanel API 2 via WHM `cpanel` (apiversion=2)
+     * for CloudLinux selectors that never gained a UAPI equivalent.
+     */
     private static function selectorProbe(CpanelWhmProvider $provider, string $label, array $probes): array
     {
         $lastError = null;
         foreach ($probes as [$module, $func]) {
             $r = $provider->cpanelUapi($module, $func);
             if ($r->success) {
-                $versions = self::extractVersions($r->data);
-                return [
-                    'label' => $label,
-                    'status' => 'yes',
-                    'detail' => $versions ? implode(', ', $versions) : 'Selector available (no version list returned).',
-                ];
+                return self::selectorYes($label, $r->data);
             }
             $lastError = $r->message;
+
+            $r2 = $provider->cpanelApi2($module, $func);
+            if ($r2->success) {
+                return self::selectorYes($label, $r2->data);
+            }
+            $lastError = $r2->message;
         }
         // "Unknown function/module" means the selector is not installed; other errors are inconclusive.
-        $missing = $lastError && preg_match('/unknown (function|module)|does not exist|not found/i', $lastError);
+        $missing = $lastError && preg_match('/unknown (function|module)|does not exist|not found|could not find (function|module)/i', $lastError);
         return [
             'label' => $label,
             'status' => $missing ? 'no' : 'unknown',
             'detail' => $missing ? 'Not installed on this server.' : ($lastError ?: 'Probe failed.'),
+        ];
+    }
+
+    /** @return array{label:string,status:string,detail:string} */
+    private static function selectorYes(string $label, mixed $data): array
+    {
+        $versions = self::extractVersions($data);
+        return [
+            'label' => $label,
+            'status' => 'yes',
+            'detail' => $versions ? implode(', ', $versions) : 'Selector available (no version list returned).',
         ];
     }
 
