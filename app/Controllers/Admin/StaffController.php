@@ -24,6 +24,7 @@ final class StaffController extends Controller
         $data = $this->validate([
             'name' => 'required|max:150',
             'email' => 'required|email|max:190|unique:users,email',
+            'phone' => 'max:40',
             'role' => 'required|in:admin,super_admin',
             'password' => 'required|min:' . \App\Services\Settings::int('min_password_length') . '|confirmed',
         ]);
@@ -31,6 +32,7 @@ final class StaffController extends Controller
             'role' => $data['role'],
             'name' => $data['name'],
             'email' => strtolower($data['email']),
+            'phone' => trim((string) ($data['phone'] ?? '')) ?: null,
             'password_hash' => password_hash($data['password'], PASSWORD_DEFAULT),
             'status' => 'active',
             'created_at' => now(),
@@ -53,6 +55,7 @@ final class StaffController extends Controller
         $data = $this->validate([
             'role' => 'required|in:admin,super_admin',
             'status' => 'required|in:active,disabled',
+            'phone' => 'max:40',
             'password' => 'min:' . \App\Services\Settings::int('min_password_length') . '|confirmed',
         ]);
         if ($data['role'] === 'admin' && $user['role'] === 'super_admin' && $supers <= 1) {
@@ -61,7 +64,7 @@ final class StaffController extends Controller
         if ($data['status'] === 'disabled' && ($me || ($user['role'] === 'super_admin' && $supers <= 1))) {
             back_with_errors(['status' => $me ? 'You cannot disable your own account.' : 'There must be at least one active Super Admin.'], '/staff');
         }
-        $update = ['role' => $data['role'], 'status' => $data['status'], 'updated_at' => now()];
+        $update = ['role' => $data['role'], 'status' => $data['status'], 'phone' => trim((string) ($data['phone'] ?? '')) ?: null, 'updated_at' => now()];
         if ($data['password'] !== '') {
             $update['password_hash'] = password_hash($data['password'], PASSWORD_DEFAULT);
         }

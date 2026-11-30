@@ -3,6 +3,13 @@
 All notable changes to HostFlow are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.0] — 2026-11-30
+
+### Added
+- **WhatsApp admin mode (PIN-protected)** — staff can run the operation from WhatsApp: send `admin`, enter the PIN (Settings → Notifications, stored as a password hash, 5-attempt lockout), and get a menu with dashboard stats, customer search (invoices/services), unpaid invoices, recent services with suspend/unsuspend (via ProvisioningService), open support tickets with reply (notifies the customer), and recent payments. `exit`/`lock`/`client` leaves admin mode.
+- **Staff WhatsApp numbers** — `users.phone` column (migration `2026_11_30_000012`); staff accounts have a WhatsApp number field in Staff → Administrators. Unrecognized staff numbers get an "Admin login" button.
+- **Client bot additions** — "My tickets" (track open requests) and "Reset password" (emails a portal reset link) in the client menu.
+
 ## [1.3.0] — 2026-11-28
 
 ### Added

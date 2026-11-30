@@ -44,6 +44,18 @@ final class WhatsAppBot
                 $session['customer_id'] = $linked;
             }
         }
+
+        // Admin mode (PIN-protected staff access) takes over the conversation.
+        if (WhatsAppAdmin::isAdminSession($session)) {
+            WhatsAppAdmin::handle($phone, $session, $text);
+            return;
+        }
+        $lowerEntry = mb_strtolower(trim($text));
+        if (in_array($lowerEntry, ['admin', 'staff', 'panel', 'admin mode'], true)) {
+            WhatsAppAdmin::start($phone, $session);
+            return;
+        }
+
         $customer = self::customer($session);
 
         // Unknown number: onboarding flow or human handoff.
@@ -154,10 +166,14 @@ final class WhatsAppBot
         }
         if ($session['state'] === self::S_IDLE) {
             self::say($phone, "Hi! 👋 I don't recognize this number yet. Would you like to open an account with " . Settings::get('business_name') . ' so I can help you manage your services, domains and invoices right here?');
-            WhatsAppApi::buttons($phone, 'Choose an option:', [
+            $buttons = [
                 ['id' => 'register', 'title' => 'Register account'],
                 ['id' => 'human', 'title' => 'Talk to support'],
-            ]);
+            ];
+            if (WhatsAppAdmin::isStaffPhone($phone)) {
+                $buttons[] = ['id' => 'admin', 'title' => 'Admin login'];
+            }
+            WhatsAppApi::buttons($phone, 'Choose an option:', $buttons);
             return;
         }
         match ($session['state']) {
@@ -237,10 +253,12 @@ final class WhatsAppBot
         $choice = trim($text);
         // Interactive replies arrive as ids like "menu_services", "svc_12", "y2".
         if ($customer === null) {
-            if (in_array($choice, ['register', 'human'], true)) {
+            if (in_array($choice, ['register', 'human', 'admin'], true)) {
                 if ($choice === 'register') {
                     self::saveSession($phone, self::S_REG_NAME);
                     self::say($phone, 'Great! What is your full name?');
+                } elseif ($choice === 'admin') {
+                    WhatsAppAdmin::start($phone, $session);
                 } else {
                     self::handoffToHuman($phone, null, $text);
                 }
@@ -257,7 +275,9 @@ final class WhatsAppBot
             'menu_register_domain' => 'register_domain', 'register_domain' => 'register_domain', 'register a domain' => 'register_domain',
             'menu_renew' => 'renew', 'renew' => 'renew',
             'menu_ticket' => 'ticket', 'ticket' => 'ticket', 'support' => 'ticket',
+            'menu_tickets' => 'my_tickets', 'my tickets' => 'my_tickets', 'tickets' => 'my_tickets',
             'menu_account' => 'account', 'account' => 'account',
+            'menu_password' => 'password', 'password' => 'password', 'reset password' => 'password',
             'menu_human' => 'human', 'human' => 'human',
         ];
         $key = $map[mb_strtolower($choice)] ?? null;
@@ -284,7 +304,9 @@ final class WhatsAppBot
             'register_domain' => self::startDomainRegistration($phone),
             'renew' => self::showRenewals($phone, $customer),
             'ticket' => self::startTicket($phone),
+            'my_tickets' => self::showMyTickets($phone, $customer),
             'account' => self::showAccount($phone, $customer),
+            'password' => self::sendPasswordReset($phone, $customer),
             'human' => self::handoffToHuman($phone, $customer, $text),
             default => self::sendMenu($phone, $customer, 'I can help with services, domains, invoices, renewals, support and more. Pick an option below 👇'),
         };
@@ -301,7 +323,9 @@ final class WhatsAppBot
             ['id' => 'menu_register_domain', 'title' => 'Register a domain', 'description' => 'Check & buy a domain'],
             ['id' => 'menu_renew', 'title' => 'Renew something', 'description' => 'Services & domains due'],
             ['id' => 'menu_ticket', 'title' => 'Support ticket', 'description' => 'Get help from our team'],
+            ['id' => 'menu_tickets', 'title' => 'My tickets', 'description' => 'Track your requests'],
             ['id' => 'menu_account', 'title' => 'My account', 'description' => 'Balance & portal link'],
+            ['id' => 'menu_password', 'title' => 'Reset password', 'description' => 'Portal login help'],
             ['id' => 'menu_human', 'title' => 'Talk to a human', 'description' => 'Staff will reply here'],
         ]);
     }
@@ -596,6 +620,45 @@ Pay here (sign in with your portal account):\n" . absolute_url('/client/invoices
         NotificationService::alertStaff('New ticket ' . $ticket['number'] . ': ' . $ticket['subject'], $message);
         self::reset($phone);
         self::say($phone, "✅ Ticket {$ticket['number']} opened: \"{$ticket['subject']}\". Our team will reply here and by email. Track it on the portal: " . absolute_url('/client/support/' . $id));
+        self::sendMenu($phone, $customer);
+    }
+
+    // ------------------------------------------------------------- my tickets
+
+    private static function showMyTickets(string $phone, array $customer): void
+    {
+        $tickets = db()->fetchAll(
+            "SELECT * FROM support_tickets WHERE customer_id = ? AND status NOT IN ('closed') ORDER BY updated_at DESC LIMIT 10",
+            [$customer['id']]
+        );
+        if (!$tickets) {
+            self::say($phone, 'You have no open tickets. Need help? Tap "Support ticket" to open one.');
+            self::sendMenu($phone, $customer);
+            return;
+        }
+        $body = "🎫 *Your tickets*\n";
+        foreach ($tickets as $t) {
+            $body .= "• {$t['number']} — {$t['subject']}\n  " . status_label($t['status']) . ' · updated ' . date_fmt($t['updated_at']) . "\n";
+        }
+        $body .= "\nPortal: " . absolute_url('/client/support');
+        self::say($phone, $body);
+        self::sendMenu($phone, $customer);
+    }
+
+    // ------------------------------------------------------------ password reset
+
+    private static function sendPasswordReset(string $phone, array $customer): void
+    {
+        $user = db()->fetch("SELECT * FROM users WHERE customer_id = ? AND role = 'client'", [$customer['id']]);
+        if (!$user) {
+            self::say($phone, 'No portal login is linked to your account yet. Please contact support.');
+            self::sendMenu($phone, $customer);
+            return;
+        }
+        $token = bin2hex(random_bytes(32));
+        db()->insert('password_resets', ['user_id' => $user['id'], 'token_hash' => hash('sha256', $token), 'expires_at' => date('Y-m-d H:i:s', time() + 3600), 'created_at' => now()]);
+        NotificationService::notifyEmail($customer['email'], 'password_reset', ['name' => $customer['full_name'], 'reset_url' => absolute_url('/reset-password/' . $token)], null, true, (int) $customer['id']);
+        self::say($phone, "✅ I've emailed a password reset link to {$customer['email']}. It expires in 1 hour. Check your inbox (and spam folder).");
         self::sendMenu($phone, $customer);
     }
 

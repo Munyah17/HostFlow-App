@@ -90,6 +90,7 @@ final class SettingsController extends Controller
             ['whatsapp_bot_enabled', 'Enable the WhatsApp chatbot (auto-replies to client messages)', 'checkbox', ''],
             ['whatsapp_verify_token', 'Webhook verify token (random string you choose)', 'text', 'max:120'],
             ['whatsapp_app_secret', 'WhatsApp app secret (for webhook signature verification)', 'password', ''],
+            ['whatsapp_admin_pin', 'WhatsApp admin PIN (staff enter this in chat to unlock admin mode; leave blank to keep current)', 'password', ''],
         ]],
         'backups' => ['label' => 'Backups & worker', 'fields' => [
             ['backup_schedule_enabled', 'Schedule automatic database backups', 'checkbox', ''],
@@ -157,6 +158,10 @@ final class SettingsController extends Controller
             } elseif (array_key_exists($key, $data)) {
                 $values[$key] = $data[$key];
             }
+        }
+        // The WhatsApp admin PIN is stored as a password hash, never in plain text.
+        if (isset($values['whatsapp_admin_pin']) && $values['whatsapp_admin_pin'] !== '') {
+            $values['whatsapp_admin_pin'] = password_hash($values['whatsapp_admin_pin'], PASSWORD_DEFAULT);
         }
         Settings::setMany($values);
         audit('settings.updated', 'system', null, ['section' => $section, 'keys' => array_keys($values)]);

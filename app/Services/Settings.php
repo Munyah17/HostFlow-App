@@ -93,6 +93,7 @@ final class Settings
         'whatsapp_bot_enabled' => '1',
         'whatsapp_verify_token' => '',
         'whatsapp_app_secret' => '',
+        'whatsapp_admin_pin' => '',
         // AI / VibeCoder
         'ai_enabled' => '1',
         'groq_api_key' => '',

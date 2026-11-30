@@ -39,6 +39,28 @@ invoices with payment links).
   (sent as "Staff" in the thread; the bot keeps handling new messages).
 - Handoffs and tickets created by the bot appear in Support like normal tickets.
 
+## Admin mode (PIN-protected)
+
+Staff can run the whole operation from WhatsApp:
+
+1. **Set the admin PIN** — Settings → Notifications → "WhatsApp admin PIN"
+   (stored as a password hash; leave blank to keep the current one).
+2. **Add staff phone numbers** — Staff → Administrators → each account has a
+   "WhatsApp number" field (migration `2026_11_30_000012` adds `users.phone`).
+3. **In chat** — the staff member sends `admin` (or taps "Admin login" on an
+   unrecognized number), enters the PIN, and gets the admin menu:
+   - Dashboard (customers, services, unpaid invoices, open tickets, collections)
+   - Find customer (search → invoices / services)
+   - Invoices (unpaid list + detail)
+   - Services (recent list → suspend / unsuspend via ProvisioningService)
+   - Support tickets (open list → view → reply; reply notifies the customer)
+   - Payments (recent 10)
+   - `exit` / `lock` / `client` leaves admin mode; `menu` returns to the admin menu.
+
+PIN attempts are limited to 5 per session; a wrong PIN 5 times locks admin mode
+until `admin` is sent again. Admin actions are audit-logged where the underlying
+service logs them (suspend/unsuspend go through ProvisioningService).
+
 ## Notes
 
 - Payment links point to the client portal (login required). In-chat payment
