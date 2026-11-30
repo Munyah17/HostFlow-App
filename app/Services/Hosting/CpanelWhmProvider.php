@@ -410,15 +410,17 @@ final class CpanelWhmProvider implements HostingProviderInterface
      * API 2 is deprecated; use UAPI when the function exists. Kept as a fallback
      * for CloudLinux selectors that still only register API 2 modules.
      *
-     * Filter/sort use the official `api2_*` query params (booleans are 1/0).
+     * Filter/sort/columns use the official `api2_*` query params (booleans are 1/0).
      * Multiple filters share one `api2_filter=1` and suffix `_0`, `_1`, …
+     * Columns use one `api2_columns=1` and `api2_columns_a`, `_b`, `_c`, …
      *
      *   /json-api/cpanel?api.version=1&cpanel_jsonapi_user=…&cpanel_jsonapi_apiversion=2&…
      *
      * @param list<array{column:string,term?:string|int,type?:string}> $filters
      * @param array{column:string,method?:string,reverse?:bool|int}|null $sort
+     * @param list<string> $columns
      */
-    public function cpanelApi2(string $module, string $func, array $params = [], ?string $asUser = null, array $filters = [], ?array $sort = null): ProviderResult
+    public function cpanelApi2(string $module, string $func, array $params = [], ?string $asUser = null, array $filters = [], ?array $sort = null, array $columns = []): ProviderResult
     {
         $user = $this->resolveCpanelUser($asUser);
         if ($user === null) {
@@ -430,7 +432,7 @@ final class CpanelWhmProvider implements HostingProviderInterface
             'cpanel_jsonapi_apiversion' => 2,
             'cpanel_jsonapi_module' => $module,
             'cpanel_jsonapi_func' => $func,
-        ] + $params + self::api2FilterSortParams($filters, $sort)), 30);
+        ] + $params + self::api2FilterSortParams($filters, $sort, $columns)), 30);
         if (!$res->success) {
             return $res;
         }
@@ -460,14 +462,16 @@ final class CpanelWhmProvider implements HostingProviderInterface
     }
 
     /**
-     * Official cPanel API 2 filter/sort query params.
+     * Official cPanel API 2 filter/sort/column query params.
      * One filter uses unnumbered keys; two or more use `_0`, `_1` and a single `api2_filter`.
+     * Columns use one `api2_columns=1` and letter suffixes `_a`, `_b`, `_c`.
      *
      * @param list<array{column:string,term?:string|int,type?:string}> $filters
      * @param array{column:string,method?:string,reverse?:bool|int}|null $sort
+     * @param list<string> $columns
      * @return array<string, int|string>
      */
-    public static function api2FilterSortParams(array $filters, ?array $sort = null): array
+    public static function api2FilterSortParams(array $filters, ?array $sort = null, array $columns = []): array
     {
         $out = [];
         $filters = array_values(array_filter($filters, static fn ($f) => is_array($f) && ($f['column'] ?? '') !== ''));
@@ -495,13 +499,20 @@ final class CpanelWhmProvider implements HostingProviderInterface
                 $out['api2_sort_reverse'] = self::api2Bool($sort['reverse']);
             }
         }
+        $columns = array_values(array_filter($columns, static fn ($c) => is_string($c) && $c !== ''));
+        if ($columns) {
+            $out['api2_columns'] = 1;
+            foreach (array_slice($columns, 0, 26) as $i => $name) {
+                $out['api2_columns_' . chr(ord('a') + $i)] = $name;
+            }
+        }
         return $out;
     }
 
     /** cPanel & WHM APIs accept 1/0, not PHP true/false. */
     private static function coerceApi2Flags(array $params): array
     {
-        foreach (['api2_filter', 'api2_sort', 'api2_sort_reverse'] as $key) {
+        foreach (['api2_filter', 'api2_sort', 'api2_sort_reverse', 'api2_columns'] as $key) {
             if (array_key_exists($key, $params)) {
                 $params[$key] = self::api2Bool($params[$key]);
             }

@@ -123,6 +123,41 @@ final class CpanelWhmProviderTest extends TestCase
     public function testApi2FilterSortParamsOmitsEmptySets(): void
     {
         $this->assertSame([], CpanelWhmProvider::api2FilterSortParams([], null));
+        $this->assertSame([], CpanelWhmProvider::api2FilterSortParams([], null, []));
+    }
+
+    public function testCpanelApi2ColumnsUseLetterSuffixesAndJsonApiKeys(): void
+    {
+        $seenUrl = null;
+        $provider = $this->provider(function (string $url) use (&$seenUrl): array {
+            $seenUrl = $url;
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+            return ['status' => 200, 'body' => json_encode([
+                'metadata' => ['result' => 1, 'reason' => 'OK'],
+                'data' => [
+                    'cpanelresult' => [
+                        'apiversion' => 2,
+                        'event' => ['result' => 1],
+                        'data' => [['ip' => '1.2.3.4', 'timestamp' => '1700000000']],
+                    ],
+                ],
+            ]), 'error' => null];
+        });
+        $res = $provider->cpanelApi2('Stats', 'lastvisitors', ['domain' => 'example.com'], null, [], null, ['ip', 'timestamp']);
+        $this->assertTrue($res->success, $res->message);
+
+        $this->assertIsString($seenUrl);
+        $this->assertStringContainsString('cpanel_jsonapi_apiversion=2', $seenUrl);
+        $this->assertStringContainsString('cpanel_jsonapi_module=Stats', $seenUrl);
+        $this->assertStringContainsString('cpanel_jsonapi_func=lastvisitors', $seenUrl);
+        $this->assertStringNotContainsString('cpanel_xmlapi_', $seenUrl);
+
+        parse_str((string) parse_url($seenUrl, PHP_URL_QUERY), $q);
+        $this->assertSame('1', (string) ($q['api2_columns'] ?? ''));
+        $this->assertSame('ip', $q['api2_columns_a'] ?? null);
+        $this->assertSame('timestamp', $q['api2_columns_b'] ?? null);
+        $this->assertArrayNotHasKey('api2_columns_c', $q);
+        $this->assertSame(1, substr_count(http_build_query($q), 'api2_columns='));
     }
 
     public function testCpanelUapiPrefersUapiCpanelThenCpanelProxyVersion3(): void
@@ -211,7 +246,7 @@ final class CpanelWhmProviderTest extends TestCase
     }
 
     /** @return array<string, mixed> */
-    private function captureApi2Query(string $module, string $func, array $params, array $filters = [], ?array $sort = null): array
+    private function captureApi2Query(string $module, string $func, array $params, array $filters = [], ?array $sort = null, array $columns = []): array
     {
         $seen = [];
         $provider = $this->provider(function (string $url) use (&$seen): array {
@@ -227,7 +262,7 @@ final class CpanelWhmProviderTest extends TestCase
                 ],
             ]), 'error' => null];
         });
-        $res = $provider->cpanelApi2($module, $func, $params, null, $filters, $sort);
+        $res = $provider->cpanelApi2($module, $func, $params, null, $filters, $sort, $columns);
         $this->assertTrue($res->success, $res->message);
         return $seen;
     }
