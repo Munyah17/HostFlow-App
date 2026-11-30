@@ -99,6 +99,31 @@ final class CpanelWhmProviderTest extends TestCase
         $this->assertSame('3', (string) ($calls[1]['q']['cpanel_jsonapi_apiversion'] ?? ''));
     }
 
+    public function testCreateLoginSessionUsesWhmApiNotFrontendHtml(): void
+    {
+        $seen = null;
+        $provider = $this->provider(function (string $url) use (&$seen): array {
+            $seen = $url;
+            return ['status' => 200, 'body' => json_encode([
+                'metadata' => ['result' => 1, 'reason' => 'OK'],
+                'data' => ['url' => 'https://c3.example.test:2083/cpsess1234/login', 'expires' => 1700000000],
+            ]), 'error' => null];
+        });
+
+        $res = $provider->createLoginSession('client1', 'cpanel');
+        $this->assertTrue($res->success, $res->message);
+        $this->assertSame('https://c3.example.test:2083/cpsess1234/login', $res->data['url'] ?? null);
+
+        $this->assertIsString($seen);
+        $this->assertStringStartsWith('https://whm.example.test:2087/json-api/create_user_session?', $seen);
+        $this->assertStringNotContainsString('/frontend/', $seen);
+        $this->assertStringNotContainsString('addpop.html', $seen);
+        parse_str((string) parse_url($seen, PHP_URL_QUERY), $q);
+        $this->assertSame('1', (string) ($q['api_version'] ?? $q['api.version'] ?? ''));
+        $this->assertSame('client1', $q['user'] ?? null);
+        $this->assertSame('cpaneld', $q['service'] ?? null);
+    }
+
     public function testCpanelUapiUnwrapsUapiCpanelEnvelope(): void
     {
         $provider = $this->provider(function (string $url): array {

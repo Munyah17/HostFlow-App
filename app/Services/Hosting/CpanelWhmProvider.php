@@ -12,6 +12,12 @@ use App\Core\Logger;
  *   https://{host}:2087/json-api/{function}?api.version=1&...
  *   Authorization: whm {username}:{api_token}
  *
+ * HostFlow is a remote caller, so it does not use in-cPanel mechanisms:
+ * deprecated `<?cp Module::function ?>` tags, LiveAPI PHP/Perl, Template Toolkit,
+ * or cPanel frontend HTML / `$FORM` POST (e.g. /frontend/jupiter/.../create).
+ * Account actions go through WHM `uapi_cpanel` then `cpanel` (UAPI v3, API 2).
+ * SSO uses WHM `create_user_session` (a one-time login URL), never UI form posts.
+ *
  * Every response is checked for metadata.result === 1. HTTP 200 alone is never
  * treated as success. State-changing operations are re-verified by reading the
  * account back from the server before success is reported.
