@@ -410,17 +410,19 @@ final class CpanelWhmProvider implements HostingProviderInterface
      * API 2 is deprecated; use UAPI when the function exists. Kept as a fallback
      * for CloudLinux selectors that still only register API 2 modules.
      *
-     * Filter/sort/columns use the official `api2_*` query params (booleans are 1/0).
+     * Filter/sort/columns/pagination use the official `api2_*` query params (booleans are 1/0).
      * Multiple filters share one `api2_filter=1` and suffix `_0`, `_1`, …
      * Columns use one `api2_columns=1` and `api2_columns_a`, `_b`, `_c`, …
+     * Pagination uses `api2_paginate=1` plus start/size/page.
      *
      *   /json-api/cpanel?api.version=1&cpanel_jsonapi_user=…&cpanel_jsonapi_apiversion=2&…
      *
      * @param list<array{column:string,term?:string|int,type?:string}> $filters
      * @param array{column:string,method?:string,reverse?:bool|int}|null $sort
      * @param list<string> $columns
+     * @param array{start?:int,size?:int,page?:int}|null $paginate
      */
-    public function cpanelApi2(string $module, string $func, array $params = [], ?string $asUser = null, array $filters = [], ?array $sort = null, array $columns = []): ProviderResult
+    public function cpanelApi2(string $module, string $func, array $params = [], ?string $asUser = null, array $filters = [], ?array $sort = null, array $columns = [], ?array $paginate = null): ProviderResult
     {
         $user = $this->resolveCpanelUser($asUser);
         if ($user === null) {
@@ -432,7 +434,7 @@ final class CpanelWhmProvider implements HostingProviderInterface
             'cpanel_jsonapi_apiversion' => 2,
             'cpanel_jsonapi_module' => $module,
             'cpanel_jsonapi_func' => $func,
-        ] + $params + self::api2FilterSortParams($filters, $sort, $columns)), 30);
+        ] + $params + self::api2FilterSortParams($filters, $sort, $columns, $paginate)), 30);
         if (!$res->success) {
             return $res;
         }
@@ -451,14 +453,24 @@ final class CpanelWhmProvider implements HostingProviderInterface
             if ((int) $eventResult !== 1) {
                 return ProviderResult::fail('cPanel API 2 ' . $module . '::' . $func . ' failed: ' . (is_array($reason) ? implode('; ', $reason) : (string) ($reason ?: 'unknown error')));
             }
-            return ProviderResult::ok('OK', $cpanel['data'] ?? []);
+            return self::api2Success($cpanel);
         }
         // Official API 2 payloads include apiversion=2 and/or a data list. Do not
         // treat a UAPI-shaped cpanelresult (result.status) as API 2 success.
         if ((int) ($cpanel['apiversion'] ?? 0) === 2 || array_key_exists('data', $cpanel)) {
-            return ProviderResult::ok('OK', $cpanel['data'] ?? []);
+            return self::api2Success($cpanel);
         }
         return ProviderResult::fail('cPanel API 2 ' . $module . '::' . $func . ' failed: ' . (is_array($reason) ? implode('; ', $reason) : (string) ($reason ?: 'unknown error')));
+    }
+
+    /** @param array<string, mixed> $cpanel */
+    private static function api2Success(array $cpanel): ProviderResult
+    {
+        $payload = $cpanel['data'] ?? [];
+        if (isset($cpanel['paginate']) && is_array($cpanel['paginate'])) {
+            return ProviderResult::ok('OK', ['data' => $payload, 'paginate' => $cpanel['paginate']]);
+        }
+        return ProviderResult::ok('OK', $payload);
     }
 
     /**
@@ -469,9 +481,10 @@ final class CpanelWhmProvider implements HostingProviderInterface
      * @param list<array{column:string,term?:string|int,type?:string}> $filters
      * @param array{column:string,method?:string,reverse?:bool|int}|null $sort
      * @param list<string> $columns
+     * @param array{start?:int,size?:int,page?:int}|null $paginate
      * @return array<string, int|string>
      */
-    public static function api2FilterSortParams(array $filters, ?array $sort = null, array $columns = []): array
+    public static function api2FilterSortParams(array $filters, ?array $sort = null, array $columns = [], ?array $paginate = null): array
     {
         $out = [];
         $filters = array_values(array_filter($filters, static fn ($f) => is_array($f) && ($f['column'] ?? '') !== ''));
@@ -506,13 +519,25 @@ final class CpanelWhmProvider implements HostingProviderInterface
                 $out['api2_columns_' . chr(ord('a') + $i)] = $name;
             }
         }
+        if (is_array($paginate) && $paginate) {
+            $out['api2_paginate'] = 1;
+            if (isset($paginate['start'])) {
+                $out['api2_paginate_start'] = (int) $paginate['start'];
+            }
+            if (isset($paginate['size'])) {
+                $out['api2_paginate_size'] = (int) $paginate['size'];
+            }
+            if (isset($paginate['page'])) {
+                $out['api2_paginate_page'] = (int) $paginate['page'];
+            }
+        }
         return $out;
     }
 
     /** cPanel & WHM APIs accept 1/0, not PHP true/false. */
     private static function coerceApi2Flags(array $params): array
     {
-        foreach (['api2_filter', 'api2_sort', 'api2_sort_reverse', 'api2_columns'] as $key) {
+        foreach (['api2_filter', 'api2_sort', 'api2_sort_reverse', 'api2_columns', 'api2_paginate'] as $key) {
             if (array_key_exists($key, $params)) {
                 $params[$key] = self::api2Bool($params[$key]);
             }
@@ -595,7 +620,7 @@ final class CpanelWhmProvider implements HostingProviderInterface
             return ProviderResult::fail('Authentication failed (HTTP 401). Check the WHM username and API token.', permissionDenied: true);
         }
         if ($status === 403) {
-            return ProviderResult::fail("Permission denied for '{$function}' (HTTP 403). Check the API token's ACLs / reseller privileges.", permissionDenied: true);
+            return ProviderResult::fail("Permission denied for '{$function}' (HTTP 403). Check the API token ACLs and that this HostFlow server’s public IP is on the token IP whitelist (WHM → Manage API Tokens).", permissionDenied: true);
         }
         if ($status >= 500 || $status === 0) {
             return ProviderResult::fail("Hosting server returned HTTP {$status} for '{$function}'.", transient: true);

@@ -160,6 +160,51 @@ final class CpanelWhmProviderTest extends TestCase
         $this->assertSame(1, substr_count(http_build_query($q), 'api2_columns='));
     }
 
+    public function testCpanelApi2PaginationUsesStartSizePageAndReturnsMetadata(): void
+    {
+        $seenUrl = null;
+        $provider = $this->provider(function (string $url) use (&$seenUrl): array {
+            $seenUrl = $url;
+            return ['status' => 200, 'body' => json_encode([
+                'metadata' => ['result' => 1, 'reason' => 'OK'],
+                'data' => [
+                    'cpanelresult' => [
+                        'apiversion' => 2,
+                        'event' => ['result' => 1],
+                        'data' => [['email' => 'a@example.com']],
+                        'paginate' => [
+                            'total_pages' => 3,
+                            'total_results' => 24,
+                            'current_page' => 2,
+                            'results_per_page' => 10,
+                            'start_result' => '15',
+                        ],
+                    ],
+                ],
+            ]), 'error' => null];
+        });
+        $res = $provider->cpanelApi2(
+            'Email',
+            'listpopswithdisk',
+            ['domain' => 'example.com'],
+            null,
+            [],
+            null,
+            [],
+            ['start' => 5, 'size' => 10, 'page' => 2],
+        );
+        $this->assertTrue($res->success, $res->message);
+        $this->assertSame(3, $res->data['paginate']['total_pages'] ?? null);
+        $this->assertSame('a@example.com', $res->data['data'][0]['email'] ?? null);
+
+        parse_str((string) parse_url((string) $seenUrl, PHP_URL_QUERY), $q);
+        $this->assertSame('1', (string) ($q['api2_paginate'] ?? ''));
+        $this->assertSame('5', (string) ($q['api2_paginate_start'] ?? ''));
+        $this->assertSame('10', (string) ($q['api2_paginate_size'] ?? ''));
+        $this->assertSame('2', (string) ($q['api2_paginate_page'] ?? ''));
+        $this->assertSame(1, substr_count(http_build_query($q), 'api2_paginate='));
+    }
+
     public function testCpanelUapiPrefersUapiCpanelThenCpanelProxyVersion3(): void
     {
         $calls = [];
