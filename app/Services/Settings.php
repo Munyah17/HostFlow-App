@@ -16,7 +16,7 @@ final class Settings
     private static ?array $cache = null;
 
     /** Keys whose values are always stored encrypted. */
-    public const SECRET_KEYS = ['smtp_password', 'paynow_integration_key', 'stripe_secret_key', 'stripe_webhook_secret', 'backup_s3_secret', 'whatsapp_access_token', 'whatsapp_app_secret', 'groq_api_key', 'nivacity_api_key', 'nivacity_api_secret'];
+    public const SECRET_KEYS = ['smtp_password', 'paynow_integration_key', 'stripe_secret_key', 'stripe_webhook_secret', 'backup_s3_secret', 'whatsapp_access_token', 'whatsapp_app_secret', 'groq_api_key', 'nivacity_api_key', 'nivacity_api_secret', 'manage2_password', 'manage2_apikey'];
 
     public const DEFAULTS = [
         // General / business
@@ -110,6 +110,11 @@ final class Settings
         'nivacity_reg_city' => '',
         'nivacity_reg_country' => '',
         'nivacity_reg_postal' => '',
+        // cPanel Manage2 (license API)
+        'manage2_url' => 'https://manage2.cpanel.net',
+        'manage2_user' => '',
+        'manage2_password' => '',
+        'manage2_apikey' => '',
     ];
 
     public static function get(string $key, mixed $default = null): mixed

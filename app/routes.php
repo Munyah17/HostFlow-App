@@ -156,6 +156,11 @@ return function (Router $r): void {
         $r->get('/integrations/providers/{id}/capabilities', [Admin\IntegrationController::class, 'capabilities']);
         $r->post('/integrations/providers/{id}/sync', [Admin\IntegrationController::class, 'sync']);
         $r->post('/integrations/providers/{id}/import', [Admin\IntegrationController::class, 'import']);
+        $r->get('/integrations/licenses', [Admin\Manage2Controller::class, 'index']);
+        $r->post('/integrations/licenses/test', [Admin\Manage2Controller::class, 'test']);
+        $r->post('/integrations/licenses/lookup', [Admin\Manage2Controller::class, 'lookup']);
+        $r->post('/integrations/licenses/reactivate', [Admin\Manage2Controller::class, 'reactivate']);
+        $r->post('/integrations/licenses/expire', [Admin\Manage2Controller::class, 'expire']);
 
         $r->get('/staff', [Admin\StaffController::class, 'index']);
         $r->post('/staff', [Admin\StaffController::class, 'store']);

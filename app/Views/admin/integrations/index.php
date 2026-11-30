@@ -1,7 +1,7 @@
 <?= view('components.heading', [
     'title' => 'Integrations',
     'subtitle' => 'Hosting servers HostFlow provisions accounts on',
-    'actions' => '<a class="btn primary" href="' . url('/integrations/providers/create') . '">+ Add server</a>',
+    'actions' => '<a class="btn ghost" href="' . url('/integrations/licenses') . '">cPanel licenses</a><a class="btn primary" href="' . url('/integrations/providers/create') . '">+ Add server</a>',
 ], null) ?>
 
 <div class="card">

@@ -109,6 +109,12 @@ final class SettingsController extends Controller
             ['groq_api_key', 'Groq API key (free open models for all clients)', 'password', ''],
             ['ai_free_daily_messages', 'Free AI messages per client per day', 'number', 'required|integer|min:0|max:10000'],
         ]],
+        'manage2' => ['label' => 'cPanel licenses (Manage2)', 'fields' => [
+            ['manage2_url', 'Manage2 URL', 'url', 'url|max:190'],
+            ['manage2_user', 'Manage2 account email', 'email', 'email|max:190'],
+            ['manage2_password', 'Manage2 password', 'password', ''],
+            ['manage2_apikey', 'API key (optional; from Register Key-Based Authentication)', 'password', ''],
+        ]],
         'portal' => ['label' => 'Client portal', 'fields' => [
             ['allow_registration', 'Allow customers to register themselves', 'checkbox', ''],
             ['min_password_length', 'Minimum password length', 'number', 'required|integer|min:8|max:64'],

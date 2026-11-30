@@ -54,4 +54,12 @@
       <button class="btn ghost" type="submit">Send test</button>
     </form>
   <?php endif; ?>
+
+  <?php if ($section === 'manage2'): ?>
+    <p class="help mt-22">HostFlow calls <span class="mono">https://manage2.cpanel.net/{Function}.cgi?output=json</span> with HTTP Basic auth or <span class="mono">apikey</span>. Add this server’s public IP in Manage2 → Dashboard → Security → Add an Access IP. <a href="<?= url('/integrations/licenses') ?>">Open licenses</a>.</p>
+    <form method="post" action="<?= url('/integrations/licenses/test') ?>" class="filters">
+      <?= csrf_field() ?>
+      <button class="btn ghost" type="submit">Test Manage2 connection</button>
+    </form>
+  <?php endif; ?>
 </div>
