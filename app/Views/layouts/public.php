@@ -53,9 +53,9 @@ $path = \App\Core\Request::path();
     <?php if (Auth::isStaff()): ?>
       <a href="<?= e($adminLogin) ?>">Admin</a>
     <?php elseif (Auth::isClient()): ?>
-      <a href="<?= e(SiteHosts::url('client', '/client')) ?>">Client zone</a>
+      <a href="<?= e(SiteHosts::url('client', '/client')) ?>">Client Portal</a>
     <?php else: ?>
-      <a href="<?= e($clientLogin) ?>">Client zone</a>
+      <a href="<?= e($clientLogin) ?>">Client Portal</a>
     <?php endif; ?>
     <button type="button" class="theme-toggle ghost" aria-label="Toggle dark mode"></button>
     <?php if ($allowRegister && !Auth::check()): ?>
@@ -77,7 +77,7 @@ $path = \App\Core\Request::path();
       <?php foreach ($footerMenu as $item): ?>
         <a href="<?= e(public_href((string) $item['url'])) ?>"><?= e($item['label']) ?></a>
       <?php endforeach; ?>
-      <a href="<?= e($clientLogin) ?>">Client zone</a>
+      <a href="<?= e($clientLogin) ?>">Client Portal</a>
     </nav>
   </div>
 </footer>

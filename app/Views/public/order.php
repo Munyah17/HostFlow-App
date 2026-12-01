@@ -36,7 +36,7 @@ $min = max(8, (int) setting('min_password_length', 10));
       </div>
       <label class="field"><span>Country *</span><input type="text" name="country" value="<?= e(old('country', setting('default_country', 'Zimbabwe'))) ?>" required maxlength="100"><?= field_error('country') ?></label>
       <div class="form-grid">
-        <label class="field"><span>Password *</span><input type="password" name="password" required minlength="<?= $min ?>" autocomplete="new-password"><?= field_error('password') ?><span class="help">At least <?= $min ?> characters — for your client area sign-in.</span></label>
+        <label class="field"><span>Password *</span><input type="password" name="password" required minlength="<?= $min ?>" autocomplete="new-password"><?= field_error('password') ?><span class="help">At least <?= $min ?> characters — for your client portal sign-in.</span></label>
         <label class="field"><span>Confirm password *</span><input type="password" name="password_confirmation" required minlength="<?= $min ?>" autocomplete="new-password"></label>
       </div>
       <div class="form-actions"><button type="submit" class="btn primary">Create account &amp; continue to payment</button></div>
@@ -61,6 +61,6 @@ $min = max(8, (int) setting('min_password_length', 10));
       <li>Pay online — your cPanel account is activated automatically.</li>
       <li>Login details and your receipt arrive by email.</li>
     </ul>
-    <p class="small mt-16">Already a customer? <a href="<?= url('/login') ?>">Sign in</a> and order from your client area.</p>
+    <p class="small mt-16">Already a customer? <a href="<?= url('/login') ?>">Sign in</a> and order from your client portal.</p>
   </div>
 </div>

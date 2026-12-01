@@ -8,7 +8,7 @@ use App\Core\Database;
 
 /**
  * Marketing-site CMS. Pages, section blocks and menus live in the HostFlow
- * database so the public website, client zone and admin portal share one
+ * database so the public website, client portal and admin portal share one
  * catalogue of plans. Plan blocks read `hosting_plans` — they never call WHM.
  */
 final class SiteCms
@@ -280,7 +280,7 @@ final class SiteCms
                     'eyebrow' => 'Hosting · Domains · VPS',
                     'primary_label' => 'View plans',
                     'primary_url' => '/web-hosting',
-                    'secondary_label' => 'Client zone',
+                    'secondary_label' => 'Client Portal',
                     'secondary_url' => '/login',
                 ],
             ],
@@ -293,7 +293,7 @@ final class SiteCms
                         ['title' => 'Local support', 'body' => 'Talk to a real person in Zimbabwe by ticket, email or WhatsApp — not a distant call centre.'],
                         ['title' => 'Automatic renewals', 'body' => 'Invoices go out before expiry. Pay and stay online. Miss a payment and we pause, not delete.'],
                         ['title' => 'Free SSL on every site', 'body' => 'HTTPS is included. Certificates renew with the service so browsers stay happy.'],
-                        ['title' => 'One client zone', 'body' => 'Hosting, domains, invoices and support live in one portal — the same plans you see on this website.'],
+                        ['title' => 'One client portal', 'body' => 'Hosting, domains, invoices and support live in one portal — the same plans you see on this website.'],
                         ['title' => 'Pay the way you already pay', 'body' => 'Cards, mobile money and bank transfer. USD invoices with a clear paper trail.'],
                     ],
                 ],
@@ -319,7 +319,7 @@ final class SiteCms
             [
                 'type' => 'cta',
                 'heading' => 'Ready to move your site?',
-                'body' => 'Open a client zone account, order hosting, and go live the same day.',
+                'body' => 'Open a client portal account, order hosting, and go live the same day.',
                 'payload' => ['button_label' => 'Create an account', 'button_url' => '/register'],
             ],
         ]);
@@ -407,7 +407,7 @@ final class SiteCms
                     'items' => [
                         ['title' => 'Version selector', 'body' => 'Choose the Node.js runtime your app is built for, from the cPanel Node Selector.'],
                         ['title' => 'Custom domain + SSL', 'body' => 'Point your domain, we issue a certificate. HTTPS is the default.'],
-                        ['title' => 'Same client zone', 'body' => 'Invoices, upgrades and support sit next to your web hosting — one login.'],
+                        ['title' => 'Same client portal', 'body' => 'Invoices, upgrades and support sit next to your web hosting — one login.'],
                     ],
                 ],
             ],
@@ -442,7 +442,7 @@ final class SiteCms
             [
                 'type' => 'rich_text',
                 'heading' => 'How VPS provisioning works',
-                'body' => "VPS orders are billed in HostFlow like any other service. After payment, our team builds the server and puts the IP, SSH user and password into your client zone (credentials are encrypted at rest). Suspend and unsuspend raise a staff task so nothing is left hanging on the hypervisor.",
+                'body' => "VPS orders are billed in HostFlow like any other service. After payment, our team builds the server and puts the IP, SSH user and password into your client portal (credentials are encrypted at rest). Suspend and unsuspend raise a staff task so nothing is left hanging on the hypervisor.",
             ],
         ]);
 
@@ -458,10 +458,10 @@ final class SiteCms
             [
                 'type' => 'hero',
                 'heading' => 'Domains that stay renewed',
-                'body' => 'Search, register and renew from the client zone. Expiry reminders go out automatically so a lapsed domain is never a surprise.',
+                'body' => 'Search, register and renew from the client portal. Expiry reminders go out automatically so a lapsed domain is never a surprise.',
                 'payload' => [
                     'eyebrow' => 'Registration & renewals',
-                    'primary_label' => 'Open client zone',
+                    'primary_label' => 'Open client portal',
                     'primary_url' => '/login',
                     'secondary_label' => 'Hosting plans',
                     'secondary_url' => '/web-hosting',
@@ -481,8 +481,8 @@ final class SiteCms
             [
                 'type' => 'cta',
                 'heading' => 'Register a domain',
-                'body' => 'Sign in to the client zone to search availability and check out.',
-                'payload' => ['button_label' => 'Go to client zone', 'button_url' => '/login'],
+                'body' => 'Sign in to the client portal to search availability and check out.',
+                'payload' => ['button_label' => 'Go to client portal', 'button_url' => '/login'],
             ],
         ]);
 
@@ -498,7 +498,7 @@ final class SiteCms
             [
                 'type' => 'hero',
                 'heading' => 'Hosting, built around billing that actually works',
-                'body' => $brand . ' runs websites, mail and apps for businesses across Zimbabwe. This website, the client zone and the admin portal are one system — the plan you order is the plan we provision.',
+                'body' => $brand . ' runs websites, mail and apps for businesses across Zimbabwe. This website, the client portal and the admin portal are one system — the plan you order is the plan we provision.',
                 'payload' => [
                     'eyebrow' => 'Global Space Web',
                     'primary_label' => 'Our plans',
@@ -510,7 +510,7 @@ final class SiteCms
             [
                 'type' => 'rich_text',
                 'heading' => 'One stack, not three',
-                'body' => "The public website, client zone and staff admin share a single HostFlow database. Hosting plans are created once in the admin portal. They appear on this website, they generate invoices, and they map to WHM packages for provisioning.\n\nWHM is used for what it is good at: creating, suspending and unsuspending cPanel accounts. It is not a second CMS and it is not a second price list.",
+                'body' => "The public website, client portal and staff admin share a single HostFlow database. Hosting plans are created once in the admin portal. They appear on this website, they generate invoices, and they map to WHM packages for provisioning.\n\nWHM is used for what it is good at: creating, suspending and unsuspending cPanel accounts. It is not a second CMS and it is not a second price list.",
             ],
             [
                 'type' => 'features',
@@ -537,10 +537,10 @@ final class SiteCms
             [
                 'type' => 'hero',
                 'heading' => 'Talk to us',
-                'body' => 'Sales, migrations, billing questions — send a message and we will get back to you. Existing customers can also open a ticket in the client zone.',
+                'body' => 'Sales, migrations, billing questions — send a message and we will get back to you. Existing customers can also open a ticket in the client portal.',
                 'payload' => [
                     'eyebrow' => 'Support',
-                    'primary_label' => 'Client zone',
+                    'primary_label' => 'Client Portal',
                     'primary_url' => '/login',
                     'secondary_label' => 'Hosting plans',
                     'secondary_url' => '/web-hosting',
@@ -549,18 +549,16 @@ final class SiteCms
             [
                 'type' => 'contact',
                 'heading' => 'Send a message',
-                'body' => 'We read every enquiry. If you already host with us, signing in to the client zone is faster for account-specific help.',
+                'body' => 'We read every enquiry. If you already host with us, signing in to the client portal is faster for account-specific help.',
             ],
         ]);
 
         $menus = [
             ['header', 'Home', '/', 10],
             ['header', 'Web hosting', '/web-hosting', 20],
-            ['header', 'Node.js', '/nodejs-hosting', 30],
-            ['header', 'VPS', '/vps-hosting', 40],
-            ['header', 'Domains', '/domain-names', 50],
-            ['header', 'About', '/about', 60],
-            ['header', 'Contact', '/contact', 70],
+            ['header', 'Domains', '/domain-names', 30],
+            ['header', 'About', '/about', 40],
+            ['header', 'Contact', '/contact', 50],
             ['footer', 'Web hosting', '/web-hosting', 10],
             ['footer', 'Node.js hosting', '/nodejs-hosting', 20],
             ['footer', 'VPS', '/vps-hosting', 30],

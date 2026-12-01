@@ -20,7 +20,7 @@ $fromLabel = function (array $f): string {
 <div class="public-hero">
   <h1>Fast, reliable hosting<br>for your business</h1>
   <p><?= e(setting('business_name')) ?> — cPanel hosting with instant activation, secure online payments and automatic renewals.</p>
-  <div class="actions"><a class="btn primary" href="#plans">View plans</a><a class="btn ghost" href="<?= url('/login') ?>">Client area</a></div>
+  <div class="actions"><a class="btn primary" href="#plans">View plans</a><a class="btn ghost" href="<?= url('/login') ?>">Client Portal</a></div>
 </div>
 
 <div class="steps-row">

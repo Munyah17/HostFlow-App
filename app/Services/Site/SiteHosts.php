@@ -186,7 +186,7 @@ final class SiteHosts
     {
         return match (self::role()) {
             self::ADMIN => 'Staff portal',
-            self::CLIENT => 'Client zone',
+            self::CLIENT => 'Client Portal',
             default => 'Sign in',
         };
     }

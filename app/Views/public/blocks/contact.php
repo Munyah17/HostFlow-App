@@ -38,6 +38,6 @@ $address = (string) setting('business_address');
     <?php if ($email): ?><p><strong>Email</strong><br><a href="mailto:<?= e($email) ?>"><?= e($email) ?></a></p><?php endif; ?>
     <?php if ($phone): ?><p><strong>Phone / WhatsApp</strong><br><?= e($phone) ?></p><?php endif; ?>
     <?php if ($address): ?><p><strong>Address</strong><br><?= nl2br(e($address)) ?></p><?php endif; ?>
-    <p><a class="btn ghost small" href="<?= e(\App\Services\Site\SiteHosts::url('client', '/login')) ?>">Client zone</a></p>
+    <p><a class="btn ghost small" href="<?= e(\App\Services\Site\SiteHosts::url('client', '/login')) ?>">Client Portal</a></p>
   </aside>
 </section>

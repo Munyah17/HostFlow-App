@@ -4,7 +4,7 @@ $portal = $portal ?? SiteHosts::role();
 $allowRegister = $allowRegister ?? ($portal !== SiteHosts::ADMIN && \App\Services\Settings::bool('allow_registration'));
 $sub = match ($portal) {
     SiteHosts::ADMIN => 'Staff portal for ' . setting('business_name') . '.',
-    SiteHosts::CLIENT => 'Client zone for ' . setting('business_name') . '.',
+    SiteHosts::CLIENT => 'Client Portal for ' . setting('business_name') . '.',
     default => 'Access your ' . setting('business_name') . ' account.',
 };
 ?>

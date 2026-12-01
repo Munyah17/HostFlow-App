@@ -19,7 +19,7 @@ final class AuthController extends Controller
             redirect(SiteHosts::url('client', '/login'));
         }
         $portal = SiteHosts::role();
-        $title = $portal === SiteHosts::ADMIN ? 'Staff sign in' : ($portal === SiteHosts::CLIENT ? 'Client zone' : 'Sign in');
+        $title = $portal === SiteHosts::ADMIN ? 'Staff sign in' : ($portal === SiteHosts::CLIENT ? 'Client Portal' : 'Sign in');
         return $this->view('auth.login', [
             'title' => $title,
             'portal' => $portal,
@@ -71,7 +71,7 @@ final class AuthController extends Controller
     public function showRegister(): string
     {
         if (SiteHosts::role() === SiteHosts::ADMIN) {
-            flash('info', 'Customer accounts are created in the client zone.');
+            flash('info', 'Customer accounts are created in the client portal.');
             redirect(SiteHosts::url('client', '/register'));
         }
         if (SiteHosts::role() === SiteHosts::SITE) {

@@ -165,10 +165,10 @@ final class Auth
         $portal = \App\Services\Site\SiteHosts::role();
         $isStaff = in_array($user['role'], [self::SUPER_ADMIN, self::ADMIN], true);
         if ($portal === 'admin' && !$isStaff) {
-            return [null, 'This is the staff portal. Customers sign in at the client zone.'];
+            return [null, 'This is the staff portal. Customers sign in at the client portal.'];
         }
         if ($portal === 'client' && $user['role'] !== self::CLIENT) {
-            return [null, 'This is the client zone. Staff sign in at the admin portal.'];
+            return [null, 'This is the client portal. Staff sign in at the admin portal.'];
         }
         if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
             $user['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
