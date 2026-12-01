@@ -83,6 +83,38 @@ final class ServerCapabilitiesTest extends TestCase
         $this->assertSame('client1', $seenUser);
     }
 
+    public function testResellerWhmUserUsesOwnedCpanelAccountForUapi(): void
+    {
+        $seenUser = null;
+        $provider = $this->provider(function (string $url) use (&$seenUser): array {
+            $fn = basename((string) parse_url($url, PHP_URL_PATH));
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+            if ($fn === 'listaccts') {
+                return ['status' => 200, 'body' => json_encode([
+                    'metadata' => ['result' => 1, 'reason' => 'OK'],
+                    'data' => ['acct' => [['user' => 'mulholland', 'domain' => 'mulhollandtraders.co.zw', 'plan' => 'globalsp_Lite', 'suspended' => 0]]],
+                ]), 'error' => null];
+            }
+            if ($fn === 'uapi_cpanel') {
+                $seenUser = $q['cpanel_user'] ?? $q['cpanel.user'] ?? $seenUser;
+                return ['status' => 200, 'body' => json_encode([
+                    'metadata' => ['result' => 0, 'reason' => 'Unknown function uapi_cpanel'],
+                ]), 'error' => null];
+            }
+            if ($fn === 'cpanel') {
+                $seenUser = $q['cpanel_jsonapi_user'] ?? $seenUser;
+                return ['status' => 200, 'body' => json_encode($this->uapiEnvelope('LangPHP', 'php_get_installed_versions')), 'error' => null];
+            }
+            return ['status' => 200, 'body' => json_encode([
+                'metadata' => ['result' => 1, 'reason' => 'OK'],
+                'data' => ['versions' => ['ea-php81'], 'service' => []],
+            ]), 'error' => null];
+        }, 'globalsp');
+
+        ServerCapabilities::scan($provider);
+        $this->assertSame('mulholland', $seenUser);
+    }
+
     public function testScanFallsBackToCpanelApi2WhenUapiIsMissing(): void
     {
         $api2Called = false;

@@ -89,6 +89,21 @@ final class Request
         return is_array($file) && ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE ? $file : null;
     }
 
+    public static function host(): string
+    {
+        return strtolower((string) ($_SERVER['HTTP_HOST'] ?? 'localhost'));
+    }
+
+    /** Hostname without port or leading www. */
+    public static function hostname(): string
+    {
+        $host = preg_replace('/:\d+$/', '', self::host()) ?? self::host();
+        if (str_starts_with($host, 'www.')) {
+            $host = substr($host, 4);
+        }
+        return $host;
+    }
+
     public static function ip(): string
     {
         return substr((string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'), 0, 45);

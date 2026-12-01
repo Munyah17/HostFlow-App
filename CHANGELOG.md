@@ -3,6 +3,18 @@
 All notable changes to HostFlow are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.0] — 2026-12-01
+
+### Added
+- **Multi-page marketing website** — the public site is now a CMS (`site_pages`, `site_blocks`, `site_menus`, `site_inquiries`) editable from Admin → Website. Seeded pages: Home, Web hosting, Node.js, VPS, Domains, About, Contact.
+- **Three-host routing** — `globalspaceweb.co.zw` (website), `admin.globalspaceweb.co.zw` (staff, login first), `clientzone.globalspaceweb.co.zw` (clients, login first). Local `127.0.0.1` stays unified so all three can be previewed on one port.
+- **Admin Website editor** — create/edit pages and every section (hero, rich text, features, live hosting plans, steps, FAQ, CTA, contact form), menus, tagline/footer, and contact enquiries.
+- **Harmonized plans** — landing-page plan blocks read `hosting_plans` (the same rows billing uses). WHM is only used to provision accounts.
+
+### Changed
+- Guest storefront `/` no longer redirects signed-in users away from the marketing site.
+- After guest checkout, customers are sent to the client zone host when hostnames are split (shared session cookie on `.globalspaceweb.co.zw`).
+
 ## [1.4.0] — 2026-11-30
 
 ### Added

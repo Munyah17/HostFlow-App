@@ -354,10 +354,15 @@ final class CpanelWhmProvider implements HostingProviderInterface
 
     // ------------------------------------------------- capability probes
 
-    /** Installed PHP versions via WHM MultiPHP (`php_get_installed_versions`). */
+    /** Installed PHP versions via WHM MultiPHP (`php_get_installed_versions`), then UAPI `LangPHP`. */
     public function phpVersions(): ProviderResult
     {
-        return $this->call('php_get_installed_versions', [], 30);
+        $res = $this->call('php_get_installed_versions', [], 30);
+        if ($res->success) {
+            return $res;
+        }
+        $uapi = $this->cpanelUapi('LangPHP', 'php_get_installed_versions');
+        return $uapi->success ? $uapi : $res;
     }
 
     /** Service statuses (httpd, mysql, ...) via WHM `servicestatus`. */
@@ -388,6 +393,10 @@ final class CpanelWhmProvider implements HostingProviderInterface
         if ($preferred->success) {
             $unwrapped = $this->unwrapUapi($preferred->data, $module, $func);
             if ($unwrapped->success) {
+                return $unwrapped;
+            }
+            // WHM accepted uapi_cpanel; a missing Cpanel::API module will not exist on the v3 proxy either.
+            if (preg_match('/failed to load module|can\'t locate cpanel\/api/i', $unwrapped->message) === 1) {
                 return $unwrapped;
             }
         }
@@ -553,13 +562,34 @@ final class CpanelWhmProvider implements HostingProviderInterface
     // ------------------------------------------------------------ transport
 
     /**
-     * Resolve a cPanel account username for UAPI / API 2. Root is not a cPanel
-     * user, so we pick the first account on the server in that case.
+     * Resolve a cPanel account username for UAPI / API 2. Root and reseller
+     * WHM logins are not cPanel users, so we pick the first owned account.
      */
     private function resolveCpanelUser(?string $asUser = null): ?string
     {
-        $user = strtolower(trim((string) ($asUser ?? $this->cpanelUser ?? $this->username)));
+        if ($asUser !== null && trim($asUser) !== '') {
+            return $this->cpanelUser = strtolower(trim($asUser));
+        }
+        if ($this->cpanelUser !== null) {
+            return $this->cpanelUser;
+        }
+        $user = strtolower(trim($this->username));
         if ($user !== '' && $user !== 'root') {
+            $accts = $this->listAccounts();
+            if ($accts->success && is_array($accts->data) && $accts->data !== []) {
+                foreach ($accts->data as $acct) {
+                    $candidate = strtolower((string) ($acct['username'] ?? ''));
+                    if ($candidate === $user) {
+                        return $this->cpanelUser = $user;
+                    }
+                }
+                foreach ($accts->data as $acct) {
+                    $candidate = strtolower((string) ($acct['username'] ?? ''));
+                    if ($candidate !== '' && $candidate !== 'root') {
+                        return $this->cpanelUser = $candidate;
+                    }
+                }
+            }
             return $this->cpanelUser = $user;
         }
         $accts = $this->listAccounts();

@@ -131,6 +131,7 @@ final class IntegrationController extends Controller
         $caps = null;
         $error = null;
         try {
+            set_time_limit(120);
             $caps = ServerCapabilities::scan(ProviderRegistry::make($provider));
             db()->update('hosting_providers', [
                 'capabilities' => json_encode($caps),

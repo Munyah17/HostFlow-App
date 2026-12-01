@@ -23,6 +23,9 @@ final class App
             if (!hostflow_installed() && !$installing && !str_starts_with($path, '/assets/')) {
                 redirect('/install');
             }
+            if (hostflow_installed() && !$installing) {
+                $path = \App\Services\Site\SiteHosts::rewritePath($path);
+            }
             $result = self::router()->dispatch(Request::method(), $path);
             if (is_string($result)) {
                 echo $result;

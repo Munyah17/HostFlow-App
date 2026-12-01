@@ -20,6 +20,7 @@ final class Middleware
                 'super' => self::roles([Auth::SUPER_ADMIN]),
                 'client' => self::roles([Auth::CLIENT]),
                 'role' => self::roles(explode(',', $arg)),
+                'host' => self::host(explode(',', $arg)),
                 'nocsrf' => null,
                 default => throw new \RuntimeException("Unknown middleware: {$name}"),
             };
@@ -49,6 +50,18 @@ final class Middleware
         self::auth();
         if (!in_array(Auth::role(), $roles, true)) {
             throw new HttpException(403);
+        }
+    }
+
+    /** Restrict a route to site / admin / client hosts. Unified (localhost) always passes. */
+    private static function host(array $allowed): void
+    {
+        $role = \App\Services\Site\SiteHosts::role();
+        if ($role === \App\Services\Site\SiteHosts::UNIFIED) {
+            return;
+        }
+        if (!in_array($role, $allowed, true)) {
+            throw new HttpException(404);
         }
     }
 }

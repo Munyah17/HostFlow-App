@@ -43,6 +43,7 @@ final class Navigation
             ['label' => 'cPanel licenses', 'url' => '/integrations/licenses', 'icon' => 'integrations', 'section' => 'System', 'roles' => [self::S], 'order' => 111],
             ['label' => 'Administrators', 'url' => '/staff', 'icon' => 'staff', 'section' => 'System', 'roles' => [self::S], 'order' => 120],
             ['label' => 'Activity Log', 'url' => '/activity-log', 'icon' => 'audit', 'section' => 'System', 'roles' => [self::S], 'order' => 130],
+            ['label' => 'Website', 'url' => '/website', 'icon' => 'website', 'section' => 'Website', 'roles' => [self::S, self::A], 'order' => 135],
             ['label' => 'Settings', 'url' => '/settings', 'icon' => 'settings', 'section' => 'System', 'roles' => [self::S], 'order' => 140],
 
             // Client portal (flat)

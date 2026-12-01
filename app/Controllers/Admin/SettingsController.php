@@ -121,6 +121,13 @@ final class SettingsController extends Controller
             ['min_password_length', 'Minimum password length', 'number', 'required|integer|min:8|max:64'],
             ['ticket_categories', 'Support ticket categories (comma-separated)', 'text', 'required|max:255'],
         ]],
+        'website' => ['label' => 'Website hosts', 'fields' => [
+            ['site_host', 'Marketing website hostname (no https://)', 'text', 'max:190'],
+            ['admin_host', 'Admin portal hostname', 'text', 'max:190'],
+            ['client_host', 'Client zone hostname', 'text', 'max:190'],
+            ['site_tagline', 'Website tagline', 'text', 'max:190'],
+            ['site_footer', 'Footer line', 'text', 'max:255'],
+        ]],
     ];
 
     public function index(?string $section = null): string

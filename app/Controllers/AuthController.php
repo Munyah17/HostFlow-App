@@ -9,12 +9,22 @@ use App\Core\Request;
 use App\Core\Session;
 use App\Services\Notifications\NotificationService;
 use App\Services\Settings;
+use App\Services\Site\SiteHosts;
 
 final class AuthController extends Controller
 {
     public function showLogin(): string
     {
-        return $this->view('auth.login', ['title' => 'Sign in'], 'layouts.auth');
+        if (SiteHosts::role() === SiteHosts::SITE) {
+            redirect(SiteHosts::url('client', '/login'));
+        }
+        $portal = SiteHosts::role();
+        $title = $portal === SiteHosts::ADMIN ? 'Staff sign in' : ($portal === SiteHosts::CLIENT ? 'Client zone' : 'Sign in');
+        return $this->view('auth.login', [
+            'title' => $title,
+            'portal' => $portal,
+            'allowRegister' => $portal !== SiteHosts::ADMIN && Settings::bool('allow_registration'),
+        ], 'layouts.auth');
     }
 
     public function login(): never
@@ -51,14 +61,22 @@ final class AuthController extends Controller
         if (Auth::check()) {
             audit('auth.logout', 'user', Auth::id());
         }
+        $portal = SiteHosts::role();
         Auth::logout();
         Session::start();
         flash('success', 'You have been signed out.');
-        redirect('/login');
+        redirect($portal === SiteHosts::SITE ? '/' : '/login');
     }
 
     public function showRegister(): string
     {
+        if (SiteHosts::role() === SiteHosts::ADMIN) {
+            flash('info', 'Customer accounts are created in the client zone.');
+            redirect(SiteHosts::url('client', '/register'));
+        }
+        if (SiteHosts::role() === SiteHosts::SITE) {
+            redirect(SiteHosts::url('client', '/register'));
+        }
         if (!Settings::bool('allow_registration')) {
             flash('warning', 'Online registration is currently disabled. Please contact us to open an account.');
             redirect('/login');
@@ -68,6 +86,9 @@ final class AuthController extends Controller
 
     public function register(): never
     {
+        if (SiteHosts::role() === SiteHosts::ADMIN) {
+            abort(403);
+        }
         if (!Settings::bool('allow_registration')) {
             abort(403);
         }
@@ -119,7 +140,7 @@ final class AuthController extends Controller
         audit('customer.registered', 'customer', (int) $user['customer_id']);
         NotificationService::notifyCustomer((int) $user['customer_id'], 'welcome', [], 'welcome:' . $user['customer_id']);
         flash('success', 'Welcome! Your account has been created. You can now order hosting.');
-        redirect('/client');
+        redirect(SiteHosts::url('client', '/client'));
     }
 
     public function showForgot(): string
@@ -145,7 +166,14 @@ final class AuthController extends Controller
                 'expires_at' => date('Y-m-d H:i:s', time() + 3600),
                 'created_at' => now(),
             ]);
-            NotificationService::notifyEmail($user['email'], 'password_reset', ['name' => $user['name'], 'reset_url' => absolute_url('/reset-password/' . $token)], null, true, $user['customer_id'] ? (int) $user['customer_id'] : null);
+            $resetPath = '/reset-password/' . $token;
+            $resetUrl = $user['role'] === Auth::CLIENT
+                ? SiteHosts::url('client', $resetPath)
+                : SiteHosts::url('admin', $resetPath);
+            if (!preg_match('#^https?://#', $resetUrl)) {
+                $resetUrl = absolute_url($resetPath);
+            }
+            NotificationService::notifyEmail($user['email'], 'password_reset', ['name' => $user['name'], 'reset_url' => $resetUrl], null, true, $user['customer_id'] ? (int) $user['customer_id'] : null);
             audit('auth.password_reset_requested', 'user', (int) $user['id']);
         }
         // Same response whether or not the account exists (prevents account enumeration).

@@ -25,6 +25,11 @@ final class Settings
         'business_phone' => '',
         'business_address' => '',
         'business_website' => 'https://globalspaceweb.co.zw',
+        'site_host' => 'globalspaceweb.co.zw',
+        'admin_host' => 'admin.globalspaceweb.co.zw',
+        'client_host' => 'clientzone.globalspaceweb.co.zw',
+        'site_tagline' => 'Fast, reliable hosting for Zimbabwean businesses',
+        'site_footer' => 'Global Space Web Hosting · Harare, Zimbabwe',
         // Billing
         'currency' => 'USD',
         'invoice_prefix' => 'INV-',

@@ -85,26 +85,40 @@ final class ServerCapabilities
     private static function selectorProbe(CpanelWhmProvider $provider, string $label, array $probes): array
     {
         $lastError = null;
+        $missingHint = false;
         foreach ($probes as [$module, $func]) {
             $r = $provider->cpanelUapi($module, $func);
             if ($r->success) {
                 return self::selectorYes($label, $r->data);
             }
             $lastError = $r->message;
+            $missingHint = $missingHint || self::selectorMissing($r->message);
+            if (preg_match('/failed to load module|can\'t locate cpanel\/api/i', $r->message) === 1) {
+                continue;
+            }
 
             $r2 = $provider->cpanelApi2($module, $func);
             if ($r2->success) {
                 return self::selectorYes($label, $r2->data);
             }
             $lastError = $r2->message;
+            $missingHint = $missingHint || self::selectorMissing($r2->message);
         }
-        // "Unknown function/module" means the selector is not installed; other errors are inconclusive.
-        $missing = $lastError && preg_match('/unknown (function|module)|does not exist|not found|could not find (function|module)/i', $lastError);
+        // Missing module/function means the selector is not installed; other errors are inconclusive.
+        $missing = $missingHint || self::selectorMissing($lastError);
         return [
             'label' => $label,
             'status' => $missing ? 'no' : 'unknown',
             'detail' => $missing ? 'Not installed on this server.' : ($lastError ?: 'Probe failed.'),
         ];
+    }
+
+    private static function selectorMissing(?string $message): bool
+    {
+        return $message !== null && $message !== '' && preg_match(
+            '/unknown (function|module)|does not exist|not found|could not find (function|module)|failed to load module|can\'t locate cpanel\/api/i',
+            $message
+        ) === 1;
     }
 
     /** @return array{label:string,status:string,detail:string} */

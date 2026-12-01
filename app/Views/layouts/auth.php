@@ -17,7 +17,7 @@ $businessName = hostflow_installed() && \App\Core\Database::isConnected() ? sett
 <body>
 <div class="auth-wrap">
   <div class="auth-outer" style="max-width:<?= !empty($wide) ? '720px' : '440px' ?>">
-    <div class="auth-brand"><span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span><span class="brand-text">HostFlow<small><?= e(mb_strtoupper((string) $businessName)) ?></small></span></div>
+    <div class="auth-brand"><a href="<?= e(\App\Services\Site\SiteHosts::url('site', '/')) ?>" class="brand-home"><span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span><span class="brand-text">HostFlow<small><?= e(mb_strtoupper((string) $businessName)) ?></small></span></a></div>
     <div class="auth-card<?= !empty($wide) ? ' wide' : '' ?>">
       <?= view('components.flash', [], null) ?>
       <?= $content ?>

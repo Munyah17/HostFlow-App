@@ -14,10 +14,11 @@ return function (Router $r): void {
     $r->get('/install', [InstallController::class, 'show']);
     $r->post('/install', [InstallController::class, 'install']);
 
-    // Public
+    // Public (marketing site + webhooks). Portal hosts rewrite `/` to login.
     $r->get('/', [PublicController::class, 'home']);
-    $r->get('/order/{id}', [PublicController::class, 'showOrder']);
-    $r->post('/order/{id}', [PublicController::class, 'order']);
+    $r->get('/order/{id}', [PublicController::class, 'showOrder'], ['host:site']);
+    $r->post('/order/{id}', [PublicController::class, 'order'], ['host:site']);
+    $r->post('/contact', [PublicController::class, 'contact'], ['host:site']);
     $r->post('/webhooks/paynow', [PublicController::class, 'paynowWebhook'], ['nocsrf']);
     $r->post('/webhooks/gateway/{gateway}', [PublicController::class, 'gatewayWebhook'], ['nocsrf']);
     $r->get('/webhooks/whatsapp', [\App\Controllers\Webhook\WhatsAppController::class, 'verify'], ['nocsrf']);
@@ -38,8 +39,8 @@ return function (Router $r): void {
     });
     $r->post('/logout', [AuthController::class, 'logout']);
 
-    // Staff (Super Admin + Admin)
-    $r->group(['middleware' => ['staff']], function (Router $r) {
+    // Staff (Super Admin + Admin) — admin.globalspaceweb.co.zw (unified locally)
+    $r->group(['middleware' => ['staff', 'host:admin']], function (Router $r) {
         $r->get('/dashboard', [Admin\DashboardController::class, 'index']);
 
         $r->get('/customers', [Admin\CustomerController::class, 'index']);
@@ -142,10 +143,27 @@ return function (Router $r): void {
         $r->get('/expenses', [Admin\ExpenseController::class, 'index']);
         $r->post('/expenses', [Admin\ExpenseController::class, 'store']);
         $r->post('/expenses/{id}/delete', [Admin\ExpenseController::class, 'delete'], ['super']);
+
+        $r->get('/website', [Admin\WebsiteController::class, 'index']);
+        $r->get('/website/inquiries', [Admin\WebsiteController::class, 'inquiries']);
+        $r->post('/website/inquiries/{id}/delete', [Admin\WebsiteController::class, 'deleteInquiry']);
+        $r->post('/website/settings', [Admin\WebsiteController::class, 'saveSettings']);
+        $r->post('/website/menus', [Admin\WebsiteController::class, 'storeMenu']);
+        $r->post('/website/menus/{id}/update', [Admin\WebsiteController::class, 'updateMenu']);
+        $r->post('/website/menus/{id}/delete', [Admin\WebsiteController::class, 'deleteMenu']);
+        $r->get('/website/pages/create', [Admin\WebsiteController::class, 'create']);
+        $r->post('/website/pages', [Admin\WebsiteController::class, 'store']);
+        $r->get('/website/pages/edit/{id}', [Admin\WebsiteController::class, 'edit']);
+        $r->post('/website/pages/update/{id}', [Admin\WebsiteController::class, 'update']);
+        $r->post('/website/pages/{id}/delete', [Admin\WebsiteController::class, 'delete']);
+        $r->post('/website/pages/{id}/blocks', [Admin\WebsiteController::class, 'addBlock']);
+        $r->post('/website/pages/{id}/blocks/{blockId}/update', [Admin\WebsiteController::class, 'updateBlock']);
+        $r->post('/website/pages/{id}/blocks/{blockId}/delete', [Admin\WebsiteController::class, 'deleteBlock']);
+        $r->post('/website/pages/{id}/blocks/{blockId}/move', [Admin\WebsiteController::class, 'moveBlock']);
     });
 
     // Super Admin only
-    $r->group(['middleware' => ['super']], function (Router $r) {
+    $r->group(['middleware' => ['super', 'host:admin']], function (Router $r) {
         $r->get('/integrations', [Admin\IntegrationController::class, 'index']);
         $r->get('/integrations/providers/create', [Admin\IntegrationController::class, 'create']);
         $r->post('/integrations/providers', [Admin\IntegrationController::class, 'store']);
@@ -177,8 +195,8 @@ return function (Router $r): void {
         $r->post('/settings/{section}', [Admin\SettingsController::class, 'save']);
     });
 
-    // Client portal
-    $r->group(['middleware' => ['client'], 'prefix' => '/client'], function (Router $r) {
+    // Client portal — clientzone.globalspaceweb.co.zw (unified locally)
+    $r->group(['middleware' => ['client', 'host:client'], 'prefix' => '/client'], function (Router $r) {
         $r->get('/', [Client\DashboardController::class, 'index']);
         $r->get('/services', [Client\ServiceController::class, 'web']);
         $r->get('/nodejs', [Client\ServiceController::class, 'nodejs']);
@@ -221,4 +239,7 @@ return function (Router $r): void {
         $r->post('/profile', [Client\ProfileController::class, 'update']);
         $r->post('/profile/password', [Client\ProfileController::class, 'password']);
     });
+
+    // CMS pages last so they cannot steal /dashboard, /client, /login, etc.
+    $r->get('/{slug}', [PublicController::class, 'page'], ['host:site']);
 };

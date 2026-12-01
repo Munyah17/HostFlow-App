@@ -57,9 +57,15 @@ function url(string $path = '/', array $query = []): string
     return $query ? $url . '?' . http_build_query($query) : ($url === '' ? '/' : $url);
 }
 
-/** Absolute URL (used in emails, payment return/result URLs). */
+/** Absolute URL (used in emails, payment return/result URLs). Picks site/admin/client host from the path when hostnames are configured. */
 function absolute_url(string $path = '/', array $query = []): string
 {
+    if (preg_match('#^https?://#', $path)) {
+        return $query ? $path . (str_contains($path, '?') ? '&' : '?') . http_build_query($query) : $path;
+    }
+    if (hostflow_installed()) {
+        return \App\Services\Site\SiteHosts::absolute($path, $query);
+    }
     $base = rtrim((string) \App\Core\Env::get('APP_URL', ''), '/');
     if ($base === '') {
         $scheme = Request::isHttps() ? 'https' : 'http';
@@ -67,6 +73,19 @@ function absolute_url(string $path = '/', array $query = []): string
     }
     $url = $base . '/' . ltrim($path, '/');
     return $query ? $url . '?' . http_build_query($query) : $url;
+}
+
+/** Public URL that stays on the current host for relative CMS links, or jumps host for portal paths. */
+function public_href(string $path): string
+{
+    if (preg_match('#^https?://#', $path) || str_starts_with($path, '#')) {
+        return $path;
+    }
+    $portal = \App\Services\Site\SiteHosts::portalForPath($path);
+    if ($portal === \App\Services\Site\SiteHosts::SITE || \App\Services\Site\SiteHosts::isUnified()) {
+        return url($path);
+    }
+    return \App\Services\Site\SiteHosts::url($portal, $path);
 }
 
 function asset(string $path): string
@@ -276,6 +295,7 @@ function icon(string $name): string
         'backup' => '<path d="M12 3v10"/><path d="m8 9 4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
         'queue' => '<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2.5"/>',
         'ai' => '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.5"/>',
+        'website' => '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
     ];
     $path = $icons[$name] ?? $icons['dashboard'];
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $path . '</svg>';

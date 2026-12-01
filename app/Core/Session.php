@@ -16,13 +16,20 @@ final class Session
         ini_set('session.use_strict_mode', '1');
         ini_set('session.use_only_cookies', '1');
         ini_set('session.gc_maxlifetime', '28800');
-        session_set_cookie_params([
+        $params = [
             'lifetime' => 0,
             'path' => $path,
             'secure' => Request::isHttps(),
             'httponly' => true,
             'samesite' => 'Lax',
-        ]);
+        ];
+        if (hostflow_installed()) {
+            $domain = \App\Services\Site\SiteHosts::cookieDomain();
+            if ($domain) {
+                $params['domain'] = $domain;
+            }
+        }
+        session_set_cookie_params($params);
         $dir = BASE_PATH . '/storage/sessions';
         if (is_dir($dir) && is_writable($dir)) {
             session_save_path($dir);

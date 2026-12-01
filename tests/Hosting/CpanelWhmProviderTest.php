@@ -212,6 +212,12 @@ final class CpanelWhmProviderTest extends TestCase
             $fn = basename((string) parse_url($url, PHP_URL_PATH));
             parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
             $calls[] = ['fn' => $fn, 'q' => $q];
+            if ($fn === 'listaccts') {
+                return ['status' => 200, 'body' => json_encode([
+                    'metadata' => ['result' => 1, 'reason' => 'OK'],
+                    'data' => ['acct' => [['user' => 'globalsp', 'domain' => 'example.test', 'plan' => 'default', 'suspended' => 0]]],
+                ]), 'error' => null];
+            }
             if ($fn === 'uapi_cpanel') {
                 return ['status' => 200, 'body' => json_encode([
                     'metadata' => ['result' => 0, 'reason' => 'Unknown function uapi_cpanel'],
@@ -233,10 +239,11 @@ final class CpanelWhmProviderTest extends TestCase
         $res = $provider->cpanelUapi('Nodejs', 'nodejs_get_installed_versions');
         $this->assertTrue($res->success, $res->message);
         $this->assertSame(['20.17.0'], $res->data);
-        $this->assertSame('uapi_cpanel', $calls[0]['fn'] ?? null);
-        $this->assertSame('globalsp', $calls[0]['q']['cpanel_user'] ?? $calls[0]['q']['cpanel.user'] ?? null);
-        $this->assertSame('cpanel', $calls[1]['fn'] ?? null);
-        $this->assertSame('3', (string) ($calls[1]['q']['cpanel_jsonapi_apiversion'] ?? ''));
+        $apiCalls = array_values(array_filter($calls, fn (array $c): bool => $c['fn'] !== 'listaccts'));
+        $this->assertSame('uapi_cpanel', $apiCalls[0]['fn'] ?? null);
+        $this->assertSame('globalsp', $apiCalls[0]['q']['cpanel_user'] ?? $apiCalls[0]['q']['cpanel.user'] ?? null);
+        $this->assertSame('cpanel', $apiCalls[1]['fn'] ?? null);
+        $this->assertSame('3', (string) ($apiCalls[1]['q']['cpanel_jsonapi_apiversion'] ?? ''));
     }
 
     public function testCreateLoginSessionUsesWhmApiNotFrontendHtml(): void
@@ -268,6 +275,12 @@ final class CpanelWhmProviderTest extends TestCase
     {
         $provider = $this->provider(function (string $url): array {
             $fn = basename((string) parse_url($url, PHP_URL_PATH));
+            if ($fn === 'listaccts') {
+                return ['status' => 200, 'body' => json_encode([
+                    'metadata' => ['result' => 1, 'reason' => 'OK'],
+                    'data' => ['acct' => [['user' => 'globalsp', 'domain' => 'example.test', 'plan' => 'default', 'suspended' => 0]]],
+                ]), 'error' => null];
+            }
             $this->assertSame('uapi_cpanel', $fn);
             parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
             $this->assertSame('1', (string) ($q['api_version'] ?? $q['api.version'] ?? ''));

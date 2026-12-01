@@ -93,7 +93,9 @@ final class Auth
 
     public static function home(): string
     {
-        return self::isClient() ? '/client' : '/dashboard';
+        return self::isClient()
+            ? \App\Services\Site\SiteHosts::url('client', '/client')
+            : \App\Services\Site\SiteHosts::url('admin', '/dashboard');
     }
 
     public static function login(array $user): void
@@ -159,6 +161,14 @@ final class Auth
             if ($status !== 'active') {
                 return [null, 'This customer account has been disabled. Please contact support.'];
             }
+        }
+        $portal = \App\Services\Site\SiteHosts::role();
+        $isStaff = in_array($user['role'], [self::SUPER_ADMIN, self::ADMIN], true);
+        if ($portal === 'admin' && !$isStaff) {
+            return [null, 'This is the staff portal. Customers sign in at the client zone.'];
+        }
+        if ($portal === 'client' && $user['role'] !== self::CLIENT) {
+            return [null, 'This is the client zone. Staff sign in at the admin portal.'];
         }
         if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
             $user['password_hash'] = password_hash($password, PASSWORD_DEFAULT);

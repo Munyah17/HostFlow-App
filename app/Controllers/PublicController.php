@@ -15,18 +15,33 @@ use App\Services\Notifications\NotificationService;
 use App\Services\Payments\GatewayRegistry;
 use App\Services\PaymentService;
 use App\Services\Settings;
+use App\Services\Site\SiteCms;
+use App\Services\Site\SiteHosts;
 use App\Services\UpdateService;
 
 final class PublicController extends Controller
 {
-    /** Public storefront: plan catalogue with guest checkout links. */
+    /** Marketing homepage (CMS). Portal hosts rewrite `/` to login before this runs. */
     public function home(): string
     {
-        if (Auth::check()) {
-            redirect(Auth::home());
-        }
         if (!hostflow_installed() || !Database::isConnected()) {
             redirect('/install');
+        }
+        $role = SiteHosts::role();
+        if ($role === SiteHosts::ADMIN) {
+            redirect(Auth::isStaff() ? '/dashboard' : '/login');
+        }
+        if ($role === SiteHosts::CLIENT) {
+            redirect(Auth::isClient() ? '/client' : '/login');
+        }
+        $preview = Auth::isStaff() && Request::query('preview') === '1';
+        $page = SiteCms::home(!$preview);
+        if ($page) {
+            return $this->view('public.page', [
+                'title' => $page['title'] === 'Home' ? 'Home' : $page['title'],
+                'page' => $page,
+                'metaDescription' => $page['meta_description'],
+            ], 'layouts.public');
         }
         try {
             $plans = db()->fetchAll("SELECT * FROM hosting_plans WHERE status = 'active' ORDER BY type, sort_order, name");
@@ -34,6 +49,55 @@ final class PublicController extends Controller
             $plans = [];
         }
         return $this->view('public.home', ['title' => 'Hosting plans', 'plans' => $plans], 'layouts.public');
+    }
+
+    /** CMS page at /{slug}. */
+    public function page(string $slug): string
+    {
+        $slug = strtolower(trim($slug, '/'));
+        if ($slug === 'home') {
+            redirect('/');
+        }
+        $preview = Auth::isStaff() && Request::query('preview') === '1';
+        $page = SiteCms::publishedBySlug($slug, !$preview);
+        if (!$page) {
+            abort(404);
+        }
+        return $this->view('public.page', [
+            'title' => $page['title'],
+            'page' => $page,
+            'metaDescription' => $page['meta_description'],
+        ], 'layouts.public');
+    }
+
+    /** Public contact form (CMS contact block). */
+    public function contact(): never
+    {
+        if (Auth::throttleExceeded('contact', 8, 60)) {
+            back_with_errors(['email' => 'Too many messages from your network. Please try again later.'], '/contact');
+        }
+        $data = Request::only(['name', 'email', 'phone', 'subject', 'message']);
+        $this->validate([
+            'name' => 'required|max:150',
+            'email' => 'required|email|max:190',
+            'phone' => 'max:40',
+            'subject' => 'max:190',
+            'message' => 'required|max:5000',
+        ], [], $data);
+        Auth::recordThrottle('contact');
+        $page = SiteCms::publishedBySlug('contact', false);
+        db()->insert('site_inquiries', [
+            'name' => $data['name'],
+            'email' => strtolower((string) $data['email']),
+            'phone' => $data['phone'] ?: null,
+            'subject' => $data['subject'] ?: null,
+            'message' => $data['message'],
+            'page_id' => $page['id'] ?? null,
+            'ip' => Request::ip(),
+            'created_at' => now(),
+        ]);
+        flash('success', 'Thank you. We have received your message and will get back to you.');
+        redirect('/contact');
     }
 
     /** Guest order page for a specific plan. Logged-in clients order from their portal instead. */
@@ -125,7 +189,7 @@ final class PublicController extends Controller
         audit('public.order_created', 'service', $r['service_id'], ['domain' => $data['domain'], 'plan_id' => $plan['id']]);
         NotificationService::notifyCustomer($customerId, 'welcome', [], 'welcome:' . $customerId);
         flash('success', 'Welcome! Your account and invoice are ready — pay to activate your hosting instantly.');
-        redirect('/client/invoices/' . $r['invoice_id']);
+        redirect(SiteHosts::url('client', '/client/invoices/' . $r['invoice_id']));
     }
 
     private function plan(string|int $id): array
