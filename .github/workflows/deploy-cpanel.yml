@@ -1,4 +1,4 @@
-# Deploy HostFlow to cPanel automatically on every push to main.
+﻿# Deploy HostFlow to cPanel automatically on every push to main.
 # Works like "git push -> Vercel": commit locally, push to GitHub, files deploy to cPanel,
 # then the deploy hook runs pending database migrations automatically.
 #
@@ -34,7 +34,7 @@ jobs:
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           port: 21
-          protocol: ftps          # change to "ftp" if your host doesn't allow FTPS
+          protocol: ftp          # change to "ftp" if your host doesn't allow FTPS
           # upload only what the app needs; never touch the live .env or storage
           exclude: |
             **/.git*
@@ -54,9 +54,9 @@ jobs:
       - name: Run database migrations (deploy hook)
         # After files are live, ask the app to apply pending migrations (with an
         # automatic backup first). Non-fatal: if it fails, the deploy still succeeded
-        # and migrations can be run manually in Settings → System.
+        # and migrations can be run manually in Settings â†’ System.
         run: |
           curl -fsS -X POST "${{ secrets.APP_URL }}/deploy/hook" \
             -H "X-Deploy-Token: ${{ secrets.DEPLOY_HOOK_TOKEN }}" \
             -H "Accept: application/json" \
-            --max-time 300 || echo "::warning::Deploy hook failed — run migrations manually in Settings → System"
+            --max-time 300 || echo "::warning::Deploy hook failed â€” run migrations manually in Settings â†’ System"
