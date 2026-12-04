@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Payments;
 
+use App\Core\Env;
 use App\Core\Logger;
 use App\Services\Settings;
 
@@ -16,6 +17,9 @@ use App\Services\Settings;
  *   Stripe-Signature header is verified with the webhook signing secret, then the
  *   session is fetched server-side (webhooks alone are never trusted).
  * Activate in Settings → Payments: paste secret + publishable keys, tick "Accept Stripe".
+ * Alternatively set STRIPE_ENABLED, STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY and
+ * STRIPE_WEBHOOK_SECRET in .env — environment values take precedence over the
+ * admin settings (which remain encrypted at rest in the database).
  */
 final class StripeGateway implements PaymentGatewayInterface
 {
@@ -41,12 +45,36 @@ final class StripeGateway implements PaymentGatewayInterface
 
     private function key(): string
     {
-        return $this->secretKey ?? (string) Settings::get('stripe_secret_key');
+        if ($this->secretKey !== null && $this->secretKey !== '') {
+            return $this->secretKey;
+        }
+        $env = Env::get('STRIPE_SECRET_KEY');
+        if (is_string($env) && $env !== '') {
+            return $env;
+        }
+        return (string) Settings::get('stripe_secret_key');
     }
 
     public function isAvailable(): bool
     {
-        return Settings::bool('stripe_enabled') && $this->key() !== '';
+        $enabled = self::envFlag('STRIPE_ENABLED');
+        if ($enabled === null) {
+            $enabled = Settings::bool('stripe_enabled');
+        }
+        return $enabled && $this->key() !== '';
+    }
+
+    /** Env var as a tri-state flag: null when unset, otherwise bool. */
+    private static function envFlag(string $name): ?bool
+    {
+        $value = Env::get($name);
+        if ($value === null) {
+            return null;
+        }
+        if (is_bool($value)) {
+            return $value;
+        }
+        return in_array(strtolower((string) $value), ['1', 'true', 'yes', 'on'], true);
     }
 
     public function initiate(array $payment, array $invoice, array $customer, array $options = []): array
@@ -105,7 +133,8 @@ final class StripeGateway implements PaymentGatewayInterface
 
     public function parseWebhook(array $post): ?string
     {
-        $secret = (string) Settings::get('stripe_webhook_secret');
+        $envSecret = Env::get('STRIPE_WEBHOOK_SECRET');
+        $secret = is_string($envSecret) && $envSecret !== '' ? $envSecret : (string) Settings::get('stripe_webhook_secret');
         $raw = file_get_contents('php://input');
         if ($raw === false || $raw === '') {
             return null;

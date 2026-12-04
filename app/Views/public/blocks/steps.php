@@ -3,15 +3,19 @@ use App\Services\Site\SiteCms;
 $heading = (string) ($block['heading'] ?? '');
 $items = SiteCms::items($block);
 ?>
-<section class="public-section">
-  <?php if ($heading !== ''): ?><h2 class="section-h"><?= e($heading) ?></h2><?php endif; ?>
-  <div class="steps-row">
-    <?php foreach ($items as $i => $item): ?>
-      <div class="step">
-        <span class="num"><?= $i + 1 ?></span>
-        <b><?= e($item['title']) ?></b>
-        <?php if ($item['body'] !== ''): ?><span><?= e($item['body']) ?></span><?php endif; ?>
-      </div>
-    <?php endforeach; ?>
+<section class="gs-sec<?= !empty($alt) ? ' alt' : '' ?>">
+  <div class="gs-wrap">
+    <?php if ($heading !== ''): ?>
+      <div class="gs-sec-head"><h2><?= e($heading) ?></h2></div>
+    <?php endif; ?>
+    <div class="gs-steps">
+      <?php foreach ($items as $i => $item): ?>
+        <div class="gs-step">
+          <span class="gs-num"><?= str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT) ?></span>
+          <h3><?= e($item['title']) ?></h3>
+          <?php if ($item['body'] !== ''): ?><p><?= e($item['body']) ?></p><?php endif; ?>
+        </div>
+      <?php endforeach; ?>
+    </div>
   </div>
 </section>

@@ -295,6 +295,8 @@ final class SiteCms
                         ['title' => 'Free SSL on every site', 'body' => 'HTTPS is included. Certificates renew with the service so browsers stay happy.'],
                         ['title' => 'One client portal', 'body' => 'Hosting, domains, invoices and support live in one portal — the same plans you see on this website.'],
                         ['title' => 'Pay the way you already pay', 'body' => 'Cards, mobile money and bank transfer. USD invoices with a clear paper trail.'],
+                        ['title' => 'Free website migration', 'body' => 'We move your existing site to our servers at no extra cost — files, databases and email included.'],
+                        ['title' => 'Backups you can restore', 'body' => 'Client backups are built in, so you can roll back a bad update yourself from the portal.'],
                     ],
                 ],
             ],
@@ -509,8 +511,8 @@ final class SiteCms
             ],
             [
                 'type' => 'rich_text',
-                'heading' => 'One stack, not three',
-                'body' => "The public website, client portal and staff admin share a single HostFlow database. Hosting plans are created once in the admin portal. They appear on this website, they generate invoices, and they map to WHM packages for provisioning.\n\nWHM is used for what it is good at: creating, suspending and unsuspending cPanel accounts. It is not a second CMS and it is not a second price list.",
+                'heading' => 'A hosting partner, not just a server',
+                'body' => "Global Space Web Hosting is a Zimbabwean company. We run cPanel web hosting, Node.js applications, VPS servers and domains on infrastructure we manage ourselves, backed by support that answers in your timezone.\n\nWhether you are launching a first website or moving an established business online, you get clear pricing, instant activation and a team you can actually reach.",
             ],
             [
                 'type' => 'features',

@@ -1,0 +1,430 @@
+/* ==========================================================================
+   HostFlow public site — "Global Space Web" design language.
+   Ported from the previous static site (G-Space Web): light-first palette,
+   Space Grotesk headings, IBM Plex Sans body, IBM Plex Mono labels.
+   Loaded only by layouts/public.php, after theme.css. All rules are scoped
+   to .site-body (or gs- prefixed classes) so admin/client portals are
+   unaffected.
+   ========================================================================== */
+
+.site-body {
+  --gs-bg: #F5F7FA; --gs-bg-elev: #FFFFFF; --gs-card: #FFFFFF; --gs-card-2: #EEF2F8;
+  --gs-line: rgba(12, 22, 41, .10); --gs-line-strong: rgba(12, 22, 41, .18);
+  --gs-text: #0C1626; --gs-dim: #2C3848; --gs-faint: #3E4B5E;
+  --gs-signal: #1D5FD6; --gs-signal-soft: rgba(29, 95, 214, .12); --gs-signal-ink: #ffffff;
+  --gs-cool: #0E8FB0; --gs-cool-soft: rgba(14, 143, 176, .10);
+  --gs-good: #1E9E6F; --gs-good-soft: rgba(30, 158, 111, .12);
+  --gs-shadow: 0 20px 50px rgba(8, 16, 30, .10);
+  --gs-radius: 14px;
+  --gs-maxw: 1280px;
+
+  background: var(--gs-bg);
+  color: var(--gs-text);
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+html[data-theme="dark"] .site-body {
+  --gs-bg: #070C18; --gs-bg-elev: #0E1424; --gs-card: #111A2E; --gs-card-2: #16203A;
+  --gs-line: rgba(255, 255, 255, .09); --gs-line-strong: rgba(255, 255, 255, .16);
+  --gs-text: #E9EEF7; --gs-dim: #A6B0C2; --gs-faint: #73809A;
+  --gs-signal: #5B9BFF; --gs-signal-soft: rgba(91, 155, 255, .16); --gs-signal-ink: #07101F;
+  --gs-cool: #4FC3E8; --gs-cool-soft: rgba(79, 195, 232, .14);
+  --gs-good: #54C99A; --gs-good-soft: rgba(84, 201, 154, .14);
+  --gs-shadow: 0 20px 50px rgba(0, 0, 0, .4);
+}
+
+.site-body h1, .site-body h2, .site-body h3, .site-body h4,
+.site-body .gs-brand, .site-body .gs-plan h3, .site-body .gs-feat h3 {
+  font-family: 'Space Grotesk', 'IBM Plex Sans', sans-serif;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  color: var(--gs-text);
+}
+.site-body .gs-mono, .site-body .gs-eyebrow, .site-body .gs-badge,
+.site-body .gs-foot-col h4, .site-body .gs-foot-bottom, .site-body .gs-hv-grid span {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+}
+.site-body p { color: var(--gs-dim); }
+.site-body a { color: inherit; }
+
+.gs-wrap { width: 100%; max-width: var(--gs-maxw); margin: 0 auto; padding: 0 24px; }
+
+/* Eyebrow label (mono, signal, leading dash) */
+.gs-eyebrow {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: .7rem; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--gs-signal);
+  display: inline-flex; align-items: center; gap: .6em;
+}
+.gs-eyebrow::before { content: ""; width: 18px; height: 1px; background: var(--gs-signal); flex: 0 0 auto; }
+.gs-eyebrow.center { justify-content: center; }
+.gs-eyebrow.center::after { content: ""; width: 18px; height: 1px; background: var(--gs-signal); }
+
+/* Buttons */
+.gs-btn {
+  font-family: 'IBM Plex Sans', sans-serif; font-weight: 600; font-size: .86rem;
+  border-radius: 9px; padding: 11px 17px; cursor: pointer;
+  border: 1px solid transparent; display: inline-flex; align-items: center;
+  justify-content: center; gap: 8px; transition: all .18s;
+  white-space: nowrap; line-height: 1.2; text-decoration: none;
+}
+.gs-btn-primary { background: var(--gs-signal); color: var(--gs-signal-ink); }
+.gs-btn-primary:hover { filter: brightness(1.08); }
+.gs-btn-ghost { background: transparent; color: var(--gs-text); border-color: var(--gs-line-strong); }
+.gs-btn-ghost:hover { border-color: var(--gs-signal); color: var(--gs-signal); }
+.gs-btn-sm { padding: 8px 13px; font-size: .78rem; border-radius: 7px; }
+.gs-btn-block { width: 100%; }
+
+/* Shared app buttons inside public pages (forms, flash actions) */
+.site-body .btn.primary {
+  background: var(--gs-signal); border-color: var(--gs-signal); color: var(--gs-signal-ink);
+  box-shadow: none;
+}
+.site-body .btn.primary:hover { background: var(--gs-signal); filter: brightness(1.08); transform: none; box-shadow: none; }
+.site-body .btn.ghost { background: transparent; border-color: var(--gs-line-strong); color: var(--gs-text); }
+.site-body .btn.ghost:hover { background: var(--gs-signal-soft); border-color: var(--gs-signal); color: var(--gs-signal); }
+
+/* Cards used by forms / fallbacks */
+.site-body .card {
+  background: var(--gs-card); border: 1px solid var(--gs-line);
+  border-radius: var(--gs-radius); box-shadow: none;
+}
+.site-body .card:hover { box-shadow: none; }
+.site-body .empty { color: var(--gs-faint); }
+.site-body .muted { color: var(--gs-faint); }
+.site-body .badge.active { background: var(--gs-good-soft); color: var(--gs-good); }
+
+/* ==========================================================================
+   Nav
+   ========================================================================== */
+.gs-nav {
+  position: sticky; top: 0; z-index: 60;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--gs-bg) 82%, transparent);
+  border-bottom: 1px solid var(--gs-line);
+}
+.gs-nav-toggle { position: absolute; opacity: 0; pointer-events: none; }
+.gs-nav-in { display: flex; align-items: center; gap: 18px; height: 64px; min-width: 0; }
+.gs-brand { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; text-decoration: none; }
+.gs-logo-mark {
+  width: 34px; height: 34px; border-radius: 9px; flex: none;
+  background: linear-gradient(135deg, var(--gs-signal), var(--gs-cool));
+  display: grid; place-items: center; color: #fff;
+  box-shadow: 0 4px 12px rgba(29, 95, 214, .30);
+}
+.gs-logo-mark svg { width: 18px; height: 18px; }
+.gs-brand-text { display: flex; flex-direction: column; line-height: 1.1; font-weight: 700; font-size: 16px; color: var(--gs-text); }
+.gs-brand-text small { font-family: 'IBM Plex Mono', monospace; font-size: .58rem; letter-spacing: .14em; font-weight: 500; color: var(--gs-faint); margin-top: 3px; text-transform: uppercase; }
+.gs-nav-links { display: flex; gap: 22px; margin-left: auto; margin-right: 0; min-width: 0; }
+.gs-nav-links a {
+  font-size: .87rem; color: var(--gs-dim); font-weight: 500;
+  padding: 4px 0; border-bottom: 2px solid transparent; white-space: nowrap; text-decoration: none;
+}
+.gs-nav-links a:hover, .gs-nav-links a.is-active { color: var(--gs-text); border-color: var(--gs-signal); }
+.gs-nav-right { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; }
+.gs-icon-btn {
+  width: 36px; height: 36px; border-radius: 9px; border: 1px solid var(--gs-line-strong);
+  background: transparent; color: var(--gs-text); cursor: pointer;
+  display: grid; place-items: center; transition: all .18s; flex: 0 0 auto;
+}
+.gs-icon-btn:hover { border-color: var(--gs-signal); color: var(--gs-signal); }
+.gs-icon-btn svg { width: 17px; height: 17px; }
+.gs-burger { display: none; }
+.gs-mnav { display: none; border-bottom: 1px solid var(--gs-line); background: var(--gs-bg-elev); }
+.gs-mnav a { display: block; padding: 13px 22px; border-bottom: 1px solid var(--gs-line); color: var(--gs-dim); font-weight: 500; font-size: .92rem; text-decoration: none; }
+.gs-mnav a:last-child { border-bottom: none; }
+.gs-mnav a.is-active { color: var(--gs-signal); }
+.gs-nav-toggle:checked ~ .gs-mnav { display: block; }
+
+/* ==========================================================================
+   Hero
+   ========================================================================== */
+.gs-hero { position: relative; padding: clamp(48px, 7vw, 86px) 0 clamp(40px, 5vw, 60px); overflow: hidden; background: var(--gs-bg); }
+.gs-hero-arc { position: absolute; inset: 0; opacity: .5; pointer-events: none; }
+.gs-hero .gs-wrap { position: relative; z-index: 1; }
+.gs-hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: clamp(28px, 4vw, 56px); align-items: center; }
+.gs-hero h1 { font-size: clamp(2.1rem, 5vw, 3.7rem); max-width: 15ch; margin-top: 16px; }
+.gs-hero .gs-lede { margin-top: 18px; max-width: 50ch; font-size: clamp(1rem, 1.5vw, 1.14rem); color: var(--gs-dim); }
+.gs-hero-cta { margin-top: 24px; display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Decorative hero visual (status card) */
+.gs-hero-visual { position: relative; min-height: 300px; display: grid; place-items: center; }
+.gs-hero-visual::before {
+  content: ""; position: absolute; width: 340px; height: 340px; border-radius: 50%;
+  background: radial-gradient(circle, var(--gs-signal-soft), transparent 65%);
+  filter: blur(6px); z-index: 0;
+}
+.gs-hv-card {
+  position: relative; z-index: 2; background: var(--gs-card);
+  border: 1px solid var(--gs-line); border-radius: 18px; padding: 22px;
+  width: 100%; max-width: 360px; box-shadow: var(--gs-shadow);
+}
+.gs-hv-head { display: flex; align-items: center; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--gs-line); }
+.gs-hv-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--gs-good); box-shadow: 0 0 0 4px var(--gs-good-soft); flex: 0 0 auto; }
+.gs-hv-url { font-family: 'IBM Plex Mono', monospace; font-size: .84rem; color: var(--gs-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-hv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin: 16px 0; }
+.gs-hv-grid div { background: var(--gs-card-2); border-radius: 10px; padding: 11px 8px; text-align: center; }
+.gs-hv-grid b { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 1.05rem; display: block; color: var(--gs-text); }
+.gs-hv-grid span { font-family: 'IBM Plex Mono', monospace; font-size: .58rem; letter-spacing: .06em; color: var(--gs-faint); }
+.gs-hv-bars { display: flex; align-items: flex-end; gap: 6px; height: 56px; margin-top: 6px; }
+.gs-hv-bars i { flex: 1; background: var(--gs-signal-soft); border-radius: 4px 4px 0 0; }
+.gs-hv-bars i.hi { background: var(--gs-signal); }
+.gs-hv-pill {
+  position: absolute; z-index: 3; background: var(--gs-card);
+  border: 1px solid var(--gs-line-strong); border-radius: 999px;
+  padding: 8px 13px; font-size: .76rem; font-weight: 600; color: var(--gs-text);
+  box-shadow: var(--gs-shadow); display: flex; gap: 7px; align-items: center;
+}
+.gs-hv-pill svg { color: var(--gs-signal); flex: 0 0 auto; }
+.gs-hv-p1 { top: 6%; left: -6%; }
+.gs-hv-p2 { bottom: 8%; right: -4%; }
+
+/* ==========================================================================
+   Sections
+   ========================================================================== */
+.gs-sec { padding: clamp(44px, 7vw, 76px) 0; border-top: 1px solid var(--gs-line); background: var(--gs-bg); }
+.gs-sec.alt { background: var(--gs-bg-elev); }
+.gs-sec-head { margin-bottom: 30px; text-align: center; }
+.gs-sec-head .gs-eyebrow { justify-content: center; }
+.gs-sec-head h2 { font-size: clamp(1.5rem, 4vw, 2.3rem); margin-top: 12px; max-width: 26ch; margin-left: auto; margin-right: auto; }
+.gs-sec-head .gs-lede { margin: 11px auto 0; max-width: 62ch; }
+.gs-lede { color: var(--gs-dim); }
+
+/* Feature cards */
+.gs-feats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.gs-feat {
+  background: var(--gs-card); border: 1px solid var(--gs-line); border-radius: var(--gs-radius);
+  padding: 22px; min-width: 0; transition: border-color .2s, transform .2s;
+  display: block; text-decoration: none; color: inherit;
+}
+a.gs-feat:hover { border-color: var(--gs-signal); transform: translateY(-3px); }
+.gs-feat .gs-ico {
+  width: 42px; height: 42px; border-radius: 11px; background: var(--gs-signal-soft);
+  display: grid; place-items: center; margin-bottom: 14px; color: var(--gs-signal);
+}
+.gs-feat .gs-ico svg { width: 22px; height: 22px; }
+.gs-feat.cool .gs-ico { background: var(--gs-cool-soft); color: var(--gs-cool); }
+.gs-feat h3 { font-size: 1.04rem; }
+.gs-feat p { font-size: .86rem; margin-top: 6px; }
+.gs-feat .gs-go { margin-top: 12px; font-family: 'IBM Plex Mono', monospace; font-size: .72rem; color: var(--gs-signal); letter-spacing: .03em; }
+
+/* ==========================================================================
+   Plans
+   ========================================================================== */
+.gs-plans { display: grid; gap: 18px; grid-template-columns: repeat(4, 1fr); align-items: stretch; }
+.gs-plans.n1 { grid-template-columns: minmax(0, 380px); justify-content: center; }
+.gs-plan {
+  background: var(--gs-card); border: 1px solid var(--gs-line); border-radius: var(--gs-radius);
+  padding: 24px; display: flex; flex-direction: column; min-width: 0; position: relative;
+}
+.gs-plan.pop { border-color: var(--gs-signal); box-shadow: 0 0 0 1px var(--gs-signal); }
+.gs-ribbon {
+  position: absolute; top: -1px; right: 18px; transform: translateY(-50%);
+  background: var(--gs-signal); color: var(--gs-signal-ink);
+  font-family: 'IBM Plex Mono', monospace; font-size: .58rem; letter-spacing: .14em;
+  padding: 4px 10px; border-radius: 5px; font-weight: 600; text-transform: uppercase;
+}
+.gs-plan h3 { font-size: 1.18rem; }
+.gs-plan .gs-sub { font-size: .82rem; color: var(--gs-faint); margin-top: 4px; min-height: 1.2em; }
+.gs-plan .gs-desc { font-size: .82rem; color: var(--gs-faint); margin-top: 8px; }
+.gs-plan .gs-price { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 2.1rem; margin: 16px 0 2px; color: var(--gs-text); }
+.gs-plan .gs-price small { font-family: 'IBM Plex Mono', monospace; font-size: .74rem; color: var(--gs-faint); font-weight: 400; }
+.gs-plan ul { list-style: none; margin: 18px 0; padding: 0; display: flex; flex-direction: column; gap: 9px; font-size: .85rem; color: var(--gs-dim); }
+.gs-plan li { display: flex; gap: 9px; align-items: flex-start; }
+.gs-plan li svg { flex: 0 0 auto; margin-top: 2px; color: var(--gs-good); }
+.gs-plan-more { display: inline-block; margin: -4px 0 10px; font-family: 'IBM Plex Mono', monospace; font-size: .72rem; color: var(--gs-signal); letter-spacing: .03em; text-decoration: none; }
+.gs-plan-more:hover { text-decoration: underline; }
+.gs-plan .gs-btn { margin-top: auto; }
+.gs-plans-more { margin-top: 26px; text-align: center; }
+.gs-group-h { font-family: 'Space Grotesk', sans-serif; font-size: 1.25rem; margin: 34px 0 16px; letter-spacing: -.01em; }
+.gs-group-h:first-of-type { margin-top: 0; }
+
+/* ==========================================================================
+   Steps
+   ========================================================================== */
+.gs-steps { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.gs-step { background: var(--gs-card); border: 1px solid var(--gs-line); border-radius: var(--gs-radius); padding: 22px; }
+.gs-step .gs-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 30px; height: 30px; padding: 0 8px; border-radius: 8px;
+  background: var(--gs-signal-soft); color: var(--gs-signal);
+  font-family: 'IBM Plex Mono', monospace; font-size: .8rem; font-weight: 600;
+  margin-bottom: 12px;
+}
+.gs-step h3 { font-size: 1rem; margin-bottom: 6px; }
+.gs-step p { font-size: .85rem; margin: 0; }
+
+/* ==========================================================================
+   FAQ
+   ========================================================================== */
+.gs-faq { display: flex; flex-direction: column; gap: 10px; max-width: 820px; margin: 0 auto; }
+.gs-faq details { background: var(--gs-card); border: 1px solid var(--gs-line); border-radius: 12px; padding: 14px 18px; }
+.gs-faq summary { cursor: pointer; font-weight: 600; font-size: .95rem; color: var(--gs-text); list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gs-faq summary::-webkit-details-marker { display: none; }
+.gs-faq summary::after { content: "+"; font-family: 'IBM Plex Mono', monospace; color: var(--gs-signal); font-size: 1.1rem; flex: 0 0 auto; }
+.gs-faq details[open] summary::after { content: "−"; }
+.gs-faq details p { margin: 10px 0 0; color: var(--gs-dim); font-size: .9rem; line-height: 1.55; }
+
+/* ==========================================================================
+   Band CTA + final CTA
+   ========================================================================== */
+.gs-band {
+  background: var(--gs-card); border: 1px solid var(--gs-line); border-radius: 18px;
+  padding: clamp(26px, 4vw, 40px);
+  display: flex; align-items: center; justify-content: space-between; gap: 22px; flex-wrap: wrap;
+}
+.gs-band h2 { font-size: clamp(1.4rem, 3.5vw, 2rem); max-width: 20ch; }
+.gs-band .gs-lede { margin-top: 8px; max-width: 48ch; font-size: .92rem; }
+.gs-cta-final { text-align: center; }
+.gs-cta-final .gs-eyebrow { justify-content: center; }
+.gs-cta-final h2 { margin: 12px auto 0; max-width: 20ch; font-size: clamp(1.6rem, 4vw, 2.4rem); }
+.gs-cta-final .gs-lede { max-width: 48ch; margin: 10px auto 22px; }
+.gs-cta-final .gs-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+/* ==========================================================================
+   Prose
+   ========================================================================== */
+.gs-prose { max-width: 720px; margin: 0 auto; line-height: 1.7; color: var(--gs-dim); }
+.gs-prose p { margin: 0 0 12px; }
+.gs-prose h3 { margin: 22px 0 8px; font-size: 1.1rem; }
+.gs-prose ul, .gs-prose ol { margin: 0 0 12px; padding-left: 22px; }
+.gs-prose li { margin-bottom: 4px; }
+.gs-prose a { color: var(--gs-signal); }
+.gs-prose strong { color: var(--gs-text); }
+
+/* ==========================================================================
+   Contact
+   ========================================================================== */
+.gs-contact-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 24px; align-items: start; }
+.gs-contact-aside h3 { margin: 0 0 14px; font-size: 1rem; }
+.gs-contact-item { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid var(--gs-line); }
+.gs-contact-item:last-child { border-bottom: 0; }
+.gs-contact-item .gs-ico {
+  width: 40px; height: 40px; border-radius: 11px; background: var(--gs-signal-soft);
+  color: var(--gs-signal); display: grid; place-items: center; flex: 0 0 auto;
+}
+.gs-contact-item .gs-ico svg { width: 20px; height: 20px; }
+.gs-contact-item h4 {
+  font-family: 'IBM Plex Mono', monospace; font-size: .64rem; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--gs-faint); margin: 0 0 6px; font-weight: 500;
+}
+.gs-contact-item a, .gs-contact-item p { font-size: .95rem; color: var(--gs-text); font-weight: 500; margin: 0; }
+.gs-contact-item a:hover { color: var(--gs-signal); }
+
+/* Form fields inside public cards */
+.site-body .gs-card-form .field input,
+.site-body .gs-card-form .field select,
+.site-body .gs-card-form .field textarea {
+  border-color: var(--gs-line-strong); border-radius: 9px;
+}
+.site-body .gs-card-form .field input:focus,
+.site-body .gs-card-form .field select:focus,
+.site-body .gs-card-form .field textarea:focus {
+  border-color: var(--gs-signal); box-shadow: 0 0 0 3px var(--gs-signal-soft); outline: none;
+}
+
+/* ==========================================================================
+   Page header (inner pages, e.g. order)
+   ========================================================================== */
+.gs-phead { background: var(--gs-bg-elev); border-bottom: 1px solid var(--gs-line); padding: clamp(40px, 6vw, 72px) 0 clamp(30px, 4vw, 48px); }
+.gs-phead h1 { font-size: clamp(1.9rem, 4.5vw, 3rem); max-width: 20ch; margin-top: 12px; }
+.gs-phead .gs-lede { margin-top: 14px; max-width: 60ch; font-size: clamp(1rem, 1.5vw, 1.12rem); }
+.gs-main { max-width: var(--gs-maxw); margin: 0 auto; padding: 32px 22px 64px; }
+.gs-main.gs-flush { padding-top: 0; }
+
+/* ==========================================================================
+   Footer
+   ========================================================================== */
+.gs-foot { border-top: 1px solid var(--gs-line); padding: 46px 0 36px; background: var(--gs-bg); }
+.gs-foot-grid { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); gap: 30px; }
+.gs-foot-brand .gs-logo-mark { margin-bottom: 12px; }
+.gs-foot-brand .gs-brand-text { font-size: 17px; }
+.gs-foot-note { font-size: .85rem; color: var(--gs-dim); max-width: 36ch; margin: 12px 0 0; }
+.gs-foot-contact { margin-top: 14px; font-size: .84rem; color: var(--gs-dim); display: flex; flex-direction: column; gap: 6px; }
+.gs-foot-contact a { color: var(--gs-dim); text-decoration: none; }
+.gs-foot-contact a:hover { color: var(--gs-signal); }
+.gs-foot-col h4 { font-family: 'IBM Plex Mono', monospace; font-size: .64rem; letter-spacing: .12em; text-transform: uppercase; color: var(--gs-faint); margin: 0 0 12px; font-weight: 500; }
+.gs-foot-col a { display: block; color: var(--gs-dim); font-size: .88rem; margin-bottom: 9px; text-decoration: none; }
+.gs-foot-col a:hover { color: var(--gs-signal); }
+.gs-foot-bottom {
+  border-top: 1px solid var(--gs-line); margin-top: 34px; padding-top: 18px;
+  font-family: 'IBM Plex Mono', monospace; font-size: .72rem; color: var(--gs-faint);
+}
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+@media (max-width: 1100px) {
+  .gs-plans { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 900px) {
+  .gs-contact-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 860px) {
+  .gs-hero-visual { display: none; }
+  .gs-hero-grid { grid-template-columns: 1fr; }
+  .gs-foot-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 780px) {
+  .gs-nav-links { display: none; }
+  .gs-burger { display: grid; }
+  .gs-nav-signup { display: none; }
+}
+
+/* Tablets & small laptops: compact everything, 2-up cards */
+@media (max-width: 760px) {
+  .gs-wrap { padding: 0 16px; }
+  .gs-main { padding: 24px 16px 48px; }
+  .gs-hero { padding: 36px 0 32px; }
+  .gs-sec { padding: 38px 0; }
+  .gs-sec-head { margin-bottom: 22px; }
+  .gs-sec-head h2 { margin-top: 10px; }
+  .gs-group-h { margin: 26px 0 12px; font-size: 1.1rem; }
+
+  .gs-feats { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .gs-feat { padding: 16px; }
+  .gs-feat .gs-ico { width: 34px; height: 34px; border-radius: 9px; margin-bottom: 10px; }
+  .gs-feat .gs-ico svg { width: 18px; height: 18px; }
+  .gs-feat h3 { font-size: .95rem; }
+  .gs-feat p { font-size: .8rem; margin-top: 4px; }
+
+  .gs-steps { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .gs-step { padding: 16px; }
+  .gs-step .gs-num { margin-bottom: 8px; }
+
+  .gs-plan { padding: 18px; }
+  .gs-plan .gs-price { font-size: 1.7rem; margin: 12px 0 2px; }
+  .gs-plan ul { margin: 12px 0; gap: 7px; font-size: .82rem; }
+
+  .gs-faq details { padding: 12px 14px; }
+  .gs-band { padding: 22px; }
+
+  .gs-foot { padding: 34px 0 26px; }
+  .gs-foot-bottom { margin-top: 24px; }
+  .gs-foot-grid { grid-template-columns: 1fr 1fr; }
+  .gs-foot-brand { grid-column: 1 / -1; }
+}
+
+/* Phones: single column, full-width actions */
+@media (max-width: 560px) {
+  .gs-plans, .gs-plans.n1 { grid-template-columns: 1fr; }
+  .gs-brand-text small { display: none; }
+}
+@media (max-width: 480px) {
+  .gs-feats, .gs-steps { grid-template-columns: 1fr; }
+  .gs-foot-grid { grid-template-columns: 1fr; }
+  .gs-hero-cta .gs-btn,
+  .gs-cta-final .gs-btns .gs-btn,
+  .gs-band .gs-btn { flex: 1 1 100%; }
+  .gs-band { flex-direction: column; align-items: stretch; }
+}
+@media (max-width: 520px) {
+  .gs-logo-mark { height: 27px; }
+}
+.gs-sec[id], .gs-plans[id] { scroll-margin-top: 72px; }
+@media (prefers-reduced-motion: reduce) {
+  .site-body * { animation: none !important; transition: none !important; scroll-behavior: auto; }
+}

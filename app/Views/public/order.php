@@ -10,6 +10,14 @@ $defaultCycle = array_key_exists((string) ($plan['default_cycle'] ?? ''), $price
 $min = max(8, (int) setting('min_password_length', 10));
 ?>
 
+<div class="gs-phead">
+  <div class="gs-wrap">
+    <span class="gs-eyebrow">Order</span>
+    <h1>Order <?= e($plan['name']) ?></h1>
+    <div class="gs-lede"><?= e(['web' => 'Web hosting', 'nodejs' => 'Node.js hosting', 'vps' => 'VPS', 'email' => 'Email hosting'][$plan['type']] ?? $plan['type']) ?> — create your account and pay to activate instantly.</div>
+  </div>
+</div>
+<section class="gs-sec">
 <div class="columns">
   <div class="card">
     <div class="card-head"><h3>Order <?= e($plan['name']) ?></h3><span class="muted small"><?= e(['web' => 'Web hosting', 'nodejs' => 'Node.js hosting', 'vps' => 'VPS', 'email' => 'Email hosting'][$plan['type']] ?? $plan['type']) ?></span></div>
@@ -64,3 +72,4 @@ $min = max(8, (int) setting('min_password_length', 10));
     <p class="small mt-16">Already a customer? <a href="<?= url('/login') ?>">Sign in</a> and order from your client portal.</p>
   </div>
 </div>
+</section>
