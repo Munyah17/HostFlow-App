@@ -27,29 +27,46 @@ jobs:
       - name: Composer dependencies (production)
         run: composer install --no-dev --optimize-autoloader
 
+      - name: Install lftp
+        run: sudo apt-get update && sudo apt-get install -y lftp
+
       - name: Deploy to cPanel over FTP
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          port: 21
-          protocol: ftp          # change to "ftp" if your host doesn't allow FTPS
-          # upload only what the app needs; never touch the live .env or storage
-          exclude: |
-            **/.git*
-            **/.git*/**
-            .env
-            .env.example
-            .github/**
-            tests/**
-            docs/**
-            storage/**
-            index.html
-            **/node_modules/**
-            **/_*.js
-          # delete: false keeps uploads/storage files you create on the server safe
-          dangerous-clean-slate: false
+        # lftp holds one control connection, auto-reconnects, and retries failed
+        # transfers — SamKirkland/FTP-Deploy-Action dies permanently on the first
+        # passive-mode data-connection timeout, which this host does often.
+        env:
+          FTP_HOST: ${{ secrets.FTP_SERVER }}
+          FTP_USER: ${{ secrets.FTP_USERNAME }}
+          FTP_PASS: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          lftp <<EOF
+          set ftp:ssl-allow no
+          set net:timeout 60
+          set net:max-retries 10
+          set net:reconnect-interval-base 10
+          set net:reconnect-interval-multiplier 1.5
+          open -u $FTP_USER,$FTP_PASS ftp://$FTP_HOST
+          mirror -R --verbose=1 \
+            -x '(^|/)\.git($|/)' \
+            -x '(^|/)\.env($|/)' \
+            -x '(^|/)\.env\.example$' \
+            -x '(^|/)\.github($|/)' \
+            -x '(^|/)\.devin($|/)' \
+            -x '(^|/)\.devtools($|/)' \
+            -x '(^|/)\.agents($|/)' \
+            -x '(^|/)\.claude($|/)' \
+            -x '(^|/)\.codeium($|/)' \
+            -x '(^|/)\.playwright-mcp($|/)' \
+            -x '(^|/)\.phpunit\.cache($|/)' \
+            -x '(^|/)tests($|/)' \
+            -x '(^|/)docs($|/)' \
+            -x '(^|/)storage($|/)' \
+            -x '(^|/)index\.html$' \
+            -x '(^|/)node_modules($|/)' \
+            -x '(^|/)_.*\.js$' \
+            .
+          bye
+          EOF
 
       - name: Run database migrations (deploy hook)
         # After files are live, ask the app to apply pending migrations (with an
