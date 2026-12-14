@@ -14,6 +14,10 @@ return function (Database $db): void {
 
     $db->query("UPDATE hosting_plans SET status = 'hidden', updated_at = ? WHERE name = 'Micro Static' AND status = 'active'", [$now]);
 
+    // Link to the first hosting provider when one exists (fresh installs have none).
+    $providerId = $db->fetchColumn('SELECT id FROM hosting_providers ORDER BY id LIMIT 1');
+    $providerId = $providerId === null ? null : (int) $providerId;
+
     // [name, tagline, monthly, storage_gb, bandwidth_gb, domains, email_accounts, databases, features, sort]
     $plans = [
         ['Starter Node', null, 5.00, 20, 50, 1, 0, 2, "Node.js via cPanel Node Selector\nPick your Node version\n20 GB SSD storage\nCustom domain + free SSL\nGreat for APIs and small apps", 13],
@@ -44,7 +48,7 @@ return function (Database $db): void {
             'email_accounts' => $emails === 'unlimited' ? null : $emails,
             'databases_allowed' => $dbs === 'unlimited' ? null : $dbs,
             'features' => $features,
-            'provider_id' => 1,
+            'provider_id' => $providerId,
             'provider_package' => match ($name) {
                 'Starter Node' => 'globalsp_Starter Plan',
                 'Business Node' => 'globalsp_Business',
