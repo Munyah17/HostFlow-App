@@ -95,6 +95,7 @@ final class InstallController extends Controller
             'DB_USERNAME' => $data['db_user'],
             'DB_PASSWORD' => $data['db_pass'],
             'CRON_WEB_TOKEN' => '',
+            'DEPLOY_HOOK_TOKEN' => bin2hex(random_bytes(32)),
         ];
         try {
             foreach ($env as $k => $v) {
@@ -131,7 +132,7 @@ final class InstallController extends Controller
         $user = $db->fetch('SELECT * FROM users WHERE id = ?', [$userId]);
         Auth::login($user);
         audit('system.installed', null, null, ['version' => app_version()]);
-        flash('success', 'HostFlow is installed. Next: add your hosting server under Integrations, map plans to packages, and configure SMTP and Paynow in Settings.');
+        flash('success', 'HostFlow is installed. Next: add your hosting server under Integrations, map plans to packages, and configure SMTP and payments in Settings. IMPORTANT — copy this deploy hook token into GitHub secret DEPLOY_HOOK_TOKEN: ' . $env['DEPLOY_HOOK_TOKEN']);
         redirect('/dashboard');
     }
 
