@@ -8,13 +8,25 @@ $base = '/app-hosting';
     'actions' => '<a class="btn primary" href="' . url('/hosting/create') . '">+ Add service</a>',
 ], null) ?>
 
-<?php if ($slotCards): ?>
-<div class="stats <?= count($slotCards) > 3 ? 'stats-auto' : 'three' ?>">
-  <?php foreach ($slotCards as $sc): ?>
-    <?php $free = max(0, $sc['max'] - $sc['used']); $full = $free === 0; ?>
-    <div class="stat"><span><?= e($sc['provider']['name']) ?></span><strong><?= $sc['used'] ?> / <?= $sc['max'] ?></strong><small><?= $full ? 'All slots in use' : $free . ' slot(s) free' ?> · Supabase shared project</small></div>
-  <?php endforeach; ?>
+<?php if (!$slotCards): ?>
+<div class="alert info">No Vercel + Supabase provider configured yet. <a href="<?= url('/integrations/providers/create') ?>">Add one under Integrations</a> — type "Vercel + Supabase (app hosting)", paste your credentials JSON, then map your app plan to it.</div>
+<?php else: ?>
+<?php foreach ($slotCards as $sc): $pr = $sc['provider']; $free = max(0, $sc['max'] - $sc['used']); ?>
+<div class="card">
+  <div class="card-head">
+    <h3><?= e($pr['name']) ?></h3>
+    <?= $pr['last_check_ok'] === null ? '<span class="muted small">Not tested</span>' : ($pr['last_check_ok'] ? badge('active', 'Connected') : badge('failed', 'Error')) ?>
+    <span class="spacer"></span>
+    <form method="post" action="<?= url('/integrations/providers/' . $pr['id'] . '/test') ?>" class="inline"><?= csrf_field() ?><button class="btn small ghost" type="submit">Test connection</button></form>
+    <a class="btn small ghost" href="<?= url('/integrations/providers/edit/' . $pr['id']) ?>">Configure</a>
+  </div>
+  <div class="stats three">
+    <div class="stat"><span>Slots used</span><strong><?= $sc['used'] ?> / <?= $sc['max'] ?></strong><small><?= $free === 0 ? 'All slots in use' : $free . ' slot(s) free' ?></small></div>
+    <div class="stat"><span>Connection</span><strong class="stat-badge"><?= $pr['status'] === 'active' ? badge('active') : badge('disabled') ?></strong><small><?= $pr['last_checked_at'] ? 'Checked ' . datetime_fmt($pr['last_checked_at']) : 'Never tested' ?></small></div>
+    <div class="stat"><span>Infrastructure</span><strong>Vercel + Supabase</strong><small><?= e($pr['last_check_message'] ?: 'Shared project · schema per app') ?></small></div>
+  </div>
 </div>
+<?php endforeach; ?>
 <?php endif; ?>
 
 <div class="stats three">

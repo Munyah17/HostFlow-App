@@ -40,14 +40,18 @@ final class ServiceController extends Controller
     {
         $data = $this->listingData('app', (string) Request::query('q', ''), (string) Request::query('status', ''));
 
-        // Slot capacity per vercel_supabase provider.
+        // Slot capacity + connection health per vercel_supabase provider.
         $slotCards = [];
         foreach (db()->fetchAll("SELECT * FROM hosting_providers WHERE type = 'vercel_supabase' ORDER BY name") as $pr) {
             $used = (int) db()->fetchColumn(
                 "SELECT COUNT(*) FROM services WHERE provider_id = ? AND status NOT IN ('terminated','cancelled')",
                 [$pr['id']]
             );
-            $slotCards[] = ['provider' => $pr, 'used' => $used, 'max' => VercelSupabaseProvider::slotLimitFromRow($pr)];
+            $slotCards[] = [
+                'provider' => $pr,
+                'used' => $used,
+                'max' => VercelSupabaseProvider::slotLimitFromRow($pr),
+            ];
         }
 
         // Live schema sizes for active apps (one API call per provider, cached per request).
