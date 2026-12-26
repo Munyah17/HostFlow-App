@@ -124,6 +124,7 @@ final class ProvisioningService
                     'package' => $package,
                     'email' => $s['customer_email'],
                     'password' => self::randomPassword(),
+                    'provider_id' => $s['provider_id'],
                 ]);
                 if (!$create->success) {
                     throw new \RuntimeException($create->message);

@@ -2,7 +2,7 @@
 use App\Core\Auth;
 use App\Services\BillingCycle;
 
-$byType = ['web' => [], 'email' => []];
+$byType = ['web' => [], 'email' => [], 'nodejs' => [], 'vps' => [], 'app' => []];
 foreach ($plans as $p) {
     $byType[$p['type']][] = $p;
 }
@@ -24,7 +24,7 @@ $prices = function (array $p): string {
         . (Auth::isSuper() ? '<a class="btn ghost" href="' . url('/hosting/packages') . '">Server packages</a>' : ''),
 ], null) ?>
 
-<?php foreach (['web' => 'Web hosting', 'email' => 'Email hosting'] as $type => $label): ?>
+<?php foreach (['web' => 'Web hosting', 'nodejs' => 'Node.js hosting', 'vps' => 'VPS', 'email' => 'Email hosting', 'app' => 'App hosting'] as $type => $label): ?>
   <div class="card">
     <div class="card-head"><h3><?= $label ?></h3><span class="muted small"><?= count($byType[$type]) ?> plan(s)</span></div>
     <?php if (!$byType[$type]): ?><div class="empty">No <?= strtolower($label) ?> plans.</div><?php else: ?>

@@ -34,6 +34,11 @@ final class ServiceController extends Controller
         return $this->listing('vps', 'VPS');
     }
 
+    public function app(): string
+    {
+        return $this->listing('app', 'App hosting');
+    }
+
     private function listing(string $type, string $title): string
     {
         $q = (string) Request::query('q', '');

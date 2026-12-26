@@ -14,7 +14,10 @@ final class ProviderRegistry
 
     public static function types(): array
     {
-        return ['cpanel_whm' => ['label' => 'cPanel & WHM (API 1)', 'default_port' => 2087]];
+        return [
+            'cpanel_whm' => ['label' => 'cPanel & WHM (API 1)', 'default_port' => 2087],
+            'vercel_supabase' => ['label' => 'Vercel + Supabase (app hosting)', 'default_port' => 443],
+        ];
     }
 
     public static function make(array $providerRow): HostingProviderInterface
@@ -25,6 +28,9 @@ final class ProviderRegistry
         $type = (string) $providerRow['type'];
         if ($type === 'cpanel_whm') {
             return CpanelWhmProvider::fromRow($providerRow);
+        }
+        if ($type === 'vercel_supabase') {
+            return VercelSupabaseProvider::fromRow($providerRow);
         }
         throw new \RuntimeException("Hosting provider type '{$type}' is not available.");
     }

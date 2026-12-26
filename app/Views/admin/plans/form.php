@@ -24,6 +24,7 @@ $field = function (string $name, string $label, string $type = 'text', string $e
           <option value="nodejs" <?= old('type', $plan['type'] ?? '') === 'nodejs' ? 'selected' : '' ?>>Node.js hosting</option>
           <option value="email" <?= old('type', $plan['type'] ?? '') === 'email' ? 'selected' : '' ?>>Email hosting</option>
           <option value="vps" <?= old('type', $plan['type'] ?? '') === 'vps' ? 'selected' : '' ?>>VPS</option>
+          <option value="app" <?= old('type', $plan['type'] ?? '') === 'app' ? 'selected' : '' ?>>App hosting (Vercel + Supabase)</option>
         </select>
         <?= field_error('type') ?>
       </label>

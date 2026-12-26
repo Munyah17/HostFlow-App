@@ -1,8 +1,8 @@
 <?php
 use App\Core\Auth;
 
-$typeLabels = ['web' => 'Web hosting', 'nodejs' => 'Node.js hosting', 'email' => 'Email hosting', 'vps' => 'VPS'];
-$typeListUrls = ['web' => '/hosting', 'nodejs' => '/nodejs', 'email' => '/email-hosting', 'vps' => '/vps'];
+$typeLabels = ['web' => 'Web hosting', 'nodejs' => 'Node.js hosting', 'email' => 'Email hosting', 'vps' => 'VPS', 'app' => 'App hosting'];
+$typeListUrls = ['web' => '/hosting', 'nodejs' => '/nodejs', 'email' => '/email-hosting', 'vps' => '/vps', 'app' => '/app-hosting'];
 $active = $s['status'] === 'active';
 $suspended = $s['status'] === 'suspended';
 $awaiting = in_array($s['status'], ['provisioning', 'provisioning_failed'], true);

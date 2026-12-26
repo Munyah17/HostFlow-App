@@ -56,6 +56,7 @@ return function (Router $r): void {
         $r->get('/hosting', [Admin\ServiceController::class, 'web']);
         $r->get('/nodejs', [Admin\ServiceController::class, 'nodejs']);
         $r->get('/vps', [Admin\ServiceController::class, 'vps']);
+        $r->get('/app-hosting', [Admin\ServiceController::class, 'app']);
         $r->get('/email-hosting', [Admin\ServiceController::class, 'email']);
         $r->get('/hosting/create', [Admin\ServiceController::class, 'create']);
         $r->post('/hosting', [Admin\ServiceController::class, 'store']);
@@ -201,6 +202,7 @@ return function (Router $r): void {
         $r->get('/services', [Client\ServiceController::class, 'web']);
         $r->get('/nodejs', [Client\ServiceController::class, 'nodejs']);
         $r->get('/vps', [Client\ServiceController::class, 'vps']);
+        $r->get('/apps', [Client\ServiceController::class, 'app']);
         $r->get('/email', [Client\ServiceController::class, 'email']);
         $r->get('/services/{id}', [Client\ServiceController::class, 'show']);
         $r->post('/services/{id}/renew', [Client\ServiceController::class, 'renew']);

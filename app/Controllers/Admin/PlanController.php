@@ -11,7 +11,7 @@ use App\Services\Hosting\ProviderRegistry;
 final class PlanController extends Controller
 {
     private const RULES = [
-        'type' => 'required|in:web,email,nodejs,vps',
+        'type' => 'required|in:web,email,nodejs,vps,app',
         'name' => 'required|max:120',
         'description' => 'max:2000',
         'tagline' => 'max:120',

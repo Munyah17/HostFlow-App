@@ -43,11 +43,18 @@ final class IntegrationController extends Controller
 
     public function store(): never
     {
-        $data = $this->validate(self::RULES);
+        $type = (string) Request::input('type', '');
+        $data = $this->validate($this->rulesFor($type));
+        if ($type === 'vercel_supabase') {
+            $data = $this->appProviderDefaults($data);
+        }
         if (!isset(ProviderRegistry::types()[$data['type']])) {
             back_with_errors(['type' => 'Unknown provider type.'], '/integrations/providers/create');
         }
-        $token = trim((string) Request::input('api_token', ''));
+        $token = $this->credentialInput($type, '/integrations/providers/create');
+        if ($type === 'vercel_supabase' && $token === '') {
+            back_with_errors(['credentials_json' => 'Credentials JSON is required.'], '/integrations/providers/create');
+        }
         $id = db()->insert('hosting_providers', $this->fields($data, $token !== '' ? Crypto::encrypt($token) : null) + ['created_at' => now(), 'updated_at' => now()]);
         audit('provider.created', 'provider', $id, ['name' => $data['name'], 'type' => $data['type'], 'hostname' => $data['hostname']]);
         flash('success', 'Server added. Test the connection before mapping plans to it.');
@@ -62,11 +69,15 @@ final class IntegrationController extends Controller
     public function update(int $id): never
     {
         $provider = $this->findOrFail('hosting_providers', $id);
-        $data = $this->validate(self::RULES);
+        $type = (string) Request::input('type', '');
+        $data = $this->validate($this->rulesFor($type));
+        if ($type === 'vercel_supabase') {
+            $data = $this->appProviderDefaults($data);
+        }
         if (!isset(ProviderRegistry::types()[$data['type']])) {
             back_with_errors(['type' => 'Unknown provider type.'], '/integrations/providers/edit/' . $id);
         }
-        $token = trim((string) Request::input('api_token', ''));
+        $token = $this->credentialInput($type, '/integrations/providers/edit/' . $id);
         db()->update('hosting_providers', $this->fields($data, $token !== '' ? Crypto::encrypt($token) : $provider['api_token']) + ['updated_at' => now()], 'id = :id', ['id' => $id]);
         audit('provider.updated', 'provider', $id, ['name' => $data['name'], 'status' => $data['status']]);
         flash('success', 'Server saved.');
@@ -212,6 +223,58 @@ final class IntegrationController extends Controller
             flash('error', 'Import failed: ' . $e->getMessage());
         }
         redirect('/integrations/providers/' . $id . '/accounts');
+    }
+
+    /** cPanel/WHM needs host+port+user+token; the app provider needs a credentials JSON instead. */
+    private function rulesFor(string $type): array
+    {
+        $rules = self::RULES;
+        if ($type === 'vercel_supabase') {
+            unset($rules['hostname'], $rules['port'], $rules['username']);
+        }
+        return $rules;
+    }
+
+    /** Placeholder values for NOT NULL hosting_providers columns the app provider doesn't use. */
+    private function appProviderDefaults(array $data): array
+    {
+        return $data + ['hostname' => 'api.vercel.com', 'port' => 443, 'username' => 'vercel'];
+    }
+
+    /**
+     * Credential input for the provider type. cPanel uses the single api_token
+     * field; vercel_supabase uses a credentials_json textarea holding the
+     * encrypted-JSON credential set. Returns the raw secret to be encrypted.
+     */
+    private function credentialInput(string $type, string $errorUrl): string
+    {
+        if ($type !== 'vercel_supabase') {
+            return trim((string) Request::input('api_token', ''));
+        }
+        $raw = trim((string) Request::input('credentials_json', ''));
+        if ($raw === '') {
+            // Editing: blank means "keep existing credentials".
+            return '';
+        }
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) {
+            back_with_errors(['credentials_json' => 'Credentials must be valid JSON.'], $errorUrl);
+        }
+        foreach (['vercel_token', 'supabase_token', 'supabase_project_ref'] as $key) {
+            if (trim((string) ($decoded[$key] ?? '')) === '') {
+                back_with_errors(['credentials_json' => "Missing required key '{$key}'."], $errorUrl);
+            }
+        }
+        $slots = isset($decoded['max_slots']) ? (int) $decoded['max_slots'] : 4;
+        $canonical = [
+            'vercel_token' => trim((string) $decoded['vercel_token']),
+            'vercel_team_id' => trim((string) ($decoded['vercel_team_id'] ?? '')),
+            'supabase_token' => trim((string) $decoded['supabase_token']),
+            'supabase_project_ref' => trim((string) $decoded['supabase_project_ref']),
+            'supabase_org_id' => trim((string) ($decoded['supabase_org_id'] ?? '')),
+            'max_slots' => max(1, min(100, $slots)),
+        ];
+        return (string) json_encode($canonical);
     }
 
     private function fields(array $d, ?string $token): array
