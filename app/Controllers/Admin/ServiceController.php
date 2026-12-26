@@ -8,6 +8,8 @@ use App\Controllers\Controller;
 use App\Core\Request;
 use App\Services\BillingCycle;
 use App\Services\BillingService;
+use App\Services\Hosting\ProviderRegistry;
+use App\Services\Hosting\VercelSupabaseProvider;
 use App\Services\ProvisioningService;
 
 final class ServiceController extends Controller
@@ -36,13 +38,50 @@ final class ServiceController extends Controller
 
     public function app(): string
     {
-        return $this->listing('app', 'App hosting');
+        $data = $this->listingData('app', (string) Request::query('q', ''), (string) Request::query('status', ''));
+
+        // Slot capacity per vercel_supabase provider.
+        $slotCards = [];
+        foreach (db()->fetchAll("SELECT * FROM hosting_providers WHERE type = 'vercel_supabase' ORDER BY name") as $pr) {
+            $used = (int) db()->fetchColumn(
+                "SELECT COUNT(*) FROM services WHERE provider_id = ? AND status NOT IN ('terminated','cancelled')",
+                [$pr['id']]
+            );
+            $slotCards[] = ['provider' => $pr, 'used' => $used, 'max' => VercelSupabaseProvider::slotLimitFromRow($pr)];
+        }
+
+        // Live schema sizes for active apps (one API call per provider, cached per request).
+        $sizes = [];
+        $instances = [];
+        foreach ($data['services'] as $s) {
+            if ($s['status'] === 'active' && $s['provider_username'] && $s['provider_id']) {
+                try {
+                    $pid = (int) $s['provider_id'];
+                    if (!array_key_exists($pid, $instances)) {
+                        $instances[$pid] = ProviderRegistry::make(db()->fetch('SELECT * FROM hosting_providers WHERE id = ?', [$pid]));
+                    }
+                    if ($instances[$pid] instanceof VercelSupabaseProvider) {
+                        $sizes[(int) $s['id']] = $instances[$pid]->schemaSizeMb((string) $s['provider_username']);
+                    }
+                } catch (\Throwable) {
+                    // provider unreachable — dashboard shows a dash
+                }
+            }
+        }
+
+        return $this->view('admin.services.apps', $data + [
+            'title' => 'App hosting', 'type' => 'app', 'slotCards' => $slotCards, 'sizes' => $sizes,
+        ]);
     }
 
     private function listing(string $type, string $title): string
     {
-        $q = (string) Request::query('q', '');
-        $status = (string) Request::query('status', '');
+        $data = $this->listingData($type, (string) Request::query('q', ''), (string) Request::query('status', ''));
+        return $this->view('admin.services.index', $data + ['title' => $title, 'type' => $type]);
+    }
+
+    private function listingData(string $type, string $q, string $status): array
+    {
         $where = ['s.type = ?'];
         $params = [$type];
         if ($q !== '') {
@@ -63,7 +102,7 @@ final class ServiceController extends Controller
         $p = paginate($total, 25);
         $services = db()->fetchAll($base . " ORDER BY FIELD(s.status,'provisioning_failed','pending_payment','provisioning','suspended','active','cancellation_pending','terminated','cancelled'), s.next_due_date LIMIT {$p['per_page']} OFFSET {$p['offset']}", $params);
         $stats = db()->fetch("SELECT COUNT(*) AS total, SUM(status = 'active') AS active, SUM(status = 'suspended') AS suspended, SUM(status IN ('pending_payment','provisioning','provisioning_failed')) AS pending FROM services WHERE type = ?", [$type]);
-        return $this->view('admin.services.index', compact('services', 'p', 'stats', 'q', 'status') + ['title' => $title, 'type' => $type]);
+        return compact('services', 'p', 'stats', 'q', 'status');
     }
 
     public function create(): string
@@ -270,6 +309,55 @@ final class ServiceController extends Controller
         $this->respond(ProvisioningService::terminate($id), '/hosting/view/' . $id);
     }
 
+    /** Attach a custom domain to the client's app (Vercel project). */
+    public function appDomainAdd(int $id): never
+    {
+        $s = $this->service($id);
+        if ($s['type'] !== 'app' || !$s['provider_username']) {
+            flash('error', 'This action only applies to provisioned app services.');
+            redirect('/hosting/view/' . $id);
+        }
+        $domain = strtolower(trim((string) Request::input('domain', '')));
+        if (!preg_match('/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/', $domain)) {
+            flash('error', 'Enter a valid domain name (e.g. app.client.co.zw).');
+            redirect('/hosting/view/' . $id);
+        }
+        try {
+            $r = $this->appProvider($s)->attachDomain((string) $s['provider_username'], $domain);
+            flash($r->success ? 'success' : 'error', $r->message);
+        } catch (\Throwable $e) {
+            flash('error', 'Domain attach failed: ' . $e->getMessage());
+        }
+        redirect('/hosting/view/' . $id);
+    }
+
+    public function appDomainRemove(int $id): never
+    {
+        $s = $this->service($id);
+        if ($s['type'] !== 'app' || !$s['provider_username']) {
+            flash('error', 'This action only applies to provisioned app services.');
+            redirect('/hosting/view/' . $id);
+        }
+        $domain = strtolower(trim((string) Request::input('domain', '')));
+        try {
+            $r = $this->appProvider($s)->removeDomain((string) $s['provider_username'], $domain);
+            flash($r->success ? 'success' : 'error', $r->message);
+        } catch (\Throwable $e) {
+            flash('error', 'Domain removal failed: ' . $e->getMessage());
+        }
+        redirect('/hosting/view/' . $id);
+    }
+
+    private function appProvider(array $s): VercelSupabaseProvider
+    {
+        $row = db()->fetch('SELECT * FROM hosting_providers WHERE id = ?', [$s['provider_id']]);
+        $provider = $row ? ProviderRegistry::make($row) : null;
+        if (!$provider instanceof VercelSupabaseProvider) {
+            throw new \RuntimeException('This service is not on a Vercel + Supabase provider.');
+        }
+        return $provider;
+    }
+
     private function respond(array $r, string $redirectTo): never
     {
         flash($r['success'] ? 'success' : 'error', $r['message']);
@@ -300,7 +388,35 @@ final class ServiceController extends Controller
             'logs' => db()->fetchAll("SELECT * FROM automation_logs WHERE entity_type = 'service' AND entity_id = ? ORDER BY id DESC LIMIT 30", [$id]),
             'altPlans' => db()->fetchAll("SELECT id, name FROM hosting_plans WHERE type = ? AND status = 'active' AND provider_id <=> ? AND id <> ? ORDER BY sort_order, name", [$s['type'], $s['provider_id'], $s['plan_id']]),
             'providers' => db()->fetchAll("SELECT id, name FROM hosting_providers WHERE status = 'active' ORDER BY name"),
+            'appDomains' => $this->appDomains($s),
+            'appSchemaMb' => $this->appSchemaSize($s),
         ];
+    }
+
+    /** Domains attached to the app's Vercel project (empty when not applicable/unreachable). */
+    private function appDomains(array $s): array
+    {
+        if ($s['type'] !== 'app' || !$s['provider_username'] || $s['status'] === 'terminated') {
+            return [];
+        }
+        try {
+            $r = $this->appProvider($s)->listDomains((string) $s['provider_username']);
+            return $r->success ? (array) $r->data : [];
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    private function appSchemaSize(array $s): ?float
+    {
+        if ($s['type'] !== 'app' || !$s['provider_username']) {
+            return null;
+        }
+        try {
+            return $this->appProvider($s)->schemaSizeMb((string) $s['provider_username']);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function planOrFail(int $planId, array $s): array

@@ -1,12 +1,13 @@
 <?php
-$typeLabels = ['web' => 'Web hosting', 'nodejs' => 'Node.js hosting', 'email' => 'Email hosting', 'vps' => 'VPS'];
+$typeLabels = ['web' => 'Web hosting', 'nodejs' => 'Node.js hosting', 'email' => 'Email hosting', 'vps' => 'VPS', 'app' => 'App hosting'];
 $isVps = $s['type'] === 'vps';
+$isApp = $s['type'] === 'app';
 $active = $s['status'] === 'active';
 $actions = '';
-if ($active && !$isVps) {
+if ($active && !$isVps && !$isApp) {
     $actions = '<form method="post" action="' . url('/client/services/' . $s['id'] . '/login') . '" class="inline" target="_blank">' . csrf_field() . '<button class="btn primary">' . ($s['type'] === 'email' ? 'Open webmail' : 'Open control panel') . '</button></form>';
 }
-$actions .= '<a class="btn ghost" href="' . url($s['type'] === 'email' ? '/client/email' : ($isVps ? '/client/vps' : ($s['type'] === 'nodejs' ? '/client/nodejs' : '/client/services'))) . '">All services</a>';
+$actions .= '<a class="btn ghost" href="' . url($s['type'] === 'email' ? '/client/email' : ($isApp ? '/client/apps' : ($isVps ? '/client/vps' : ($s['type'] === 'nodejs' ? '/client/nodejs' : '/client/services')))) . '">All services</a>';
 ?>
 <?= view('components.heading', [
     'title' => $s['domain'],
@@ -45,6 +46,35 @@ $actions .= '<a class="btn ghost" href="' . url($s['type'] === 'email' ? '/clien
 </div>
 <?php endif; ?>
 
+<?php if ($isApp && $s['provider_username']): ?>
+<div class="card">
+  <div class="card-head"><h3>Your app</h3></div>
+  <dl class="details">
+    <div><dt>Live URL</dt><dd class="mono"><?= e($s['provider_username']) ?>.vercel.app</dd></div>
+  </dl>
+  <h4 class="mt-14">Custom domain</h4>
+  <?php if (!empty($appDomains)): ?>
+    <ul class="small">
+      <?php foreach ($appDomains as $d): ?>
+        <li class="mono"><?= e($d) ?>
+          <form method="post" action="<?= url('/client/services/' . $s['id'] . '/domain/remove') ?>" class="inline"><?= csrf_field() ?><input type="hidden" name="domain" value="<?= e($d) ?>"><button class="btn small ghost" type="submit">Remove</button></form>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+  <?php else: ?>
+    <p class="small muted">No custom domain yet — your app is live at the URL above.</p>
+  <?php endif; ?>
+  <?php if ($active): ?>
+    <form method="post" action="<?= url('/client/services/' . $s['id'] . '/domain') ?>" class="inline-form mt-10">
+      <?= csrf_field() ?>
+      <input type="text" name="domain" placeholder="app.yourbusiness.co.zw" required maxlength="253">
+      <button class="btn ghost" type="submit">Attach domain</button>
+    </form>
+    <p class="help">After attaching, update your domain's DNS to point at us — contact support if you need the exact records.</p>
+  <?php endif; ?>
+</div>
+<?php endif; ?>
+
 <div class="columns">
   <div class="card">
     <div class="card-head"><h3>Actions</h3></div>
@@ -52,7 +82,7 @@ $actions .= '<a class="btn ghost" href="' . url($s['type'] === 'email' ? '/clien
       <?php if ($active || $s['status'] === 'suspended'): ?>
         <form method="post" action="<?= url('/client/services/' . $s['id'] . '/renew') ?>" class="inline" data-confirm="Generate a renewal invoice for the next <?= e(strtolower(cycle_label($s['billing_cycle']))) ?> period?" data-confirm-style="primary"><?= csrf_field() ?><button class="btn primary">Renew now</button></form>
       <?php endif; ?>
-      <?php if ($active && !$isVps): ?>
+      <?php if ($active && !$isVps && !$isApp): ?>
         <form method="post" action="<?= url('/client/services/' . $s['id'] . '/login') ?>" class="inline" target="_blank"><?= csrf_field() ?><button class="btn ghost"><?= $s['type'] === 'email' ? 'Webmail' : 'Control panel' ?></button></form>
       <?php endif; ?>
     </div>

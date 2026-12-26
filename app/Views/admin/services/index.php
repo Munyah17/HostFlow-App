@@ -1,7 +1,7 @@
 <?php
 $statuses = ['pending_payment', 'provisioning', 'active', 'suspended', 'provisioning_failed', 'cancellation_pending', 'terminated', 'cancelled'];
-$typeUrls = ['web' => '/hosting', 'nodejs' => '/nodejs', 'vps' => '/vps', 'email' => '/email-hosting'];
-$typeLabels = ['web' => 'Web hosting accounts', 'nodejs' => 'Node.js hosting accounts', 'vps' => 'VPS servers', 'email' => 'Email services'];
+$typeUrls = ['web' => '/hosting', 'nodejs' => '/nodejs', 'vps' => '/vps', 'email' => '/email-hosting', 'app' => '/app-hosting'];
+$typeLabels = ['web' => 'Web hosting accounts', 'nodejs' => 'Node.js hosting accounts', 'vps' => 'VPS servers', 'email' => 'Email services', 'app' => 'App services'];
 $base = $typeUrls[$type] ?? '/hosting';
 $typeLabel = $typeLabels[$type] ?? 'Services';
 ?>

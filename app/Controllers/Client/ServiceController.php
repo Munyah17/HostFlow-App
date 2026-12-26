@@ -8,6 +8,8 @@ use App\Controllers\Controller;
 use App\Core\Auth;
 use App\Core\Request;
 use App\Services\BillingService;
+use App\Services\Hosting\ProviderRegistry;
+use App\Services\Hosting\VercelSupabaseProvider;
 use App\Services\ProvisioningService;
 
 final class ServiceController extends Controller
@@ -61,7 +63,71 @@ final class ServiceController extends Controller
             's' => $s,
             'altPlans' => db()->fetchAll("SELECT id, name, price_monthly, price_quarterly, price_semiannual, price_annual FROM hosting_plans WHERE type = ? AND status = 'active' AND provider_id <=> ? AND id <> ? ORDER BY sort_order, name", [$s['type'], $s['provider_id'], $s['plan_id']]),
             'invoices' => db()->fetchAll("SELECT DISTINCT i.* FROM invoices i JOIN invoice_items ii ON ii.invoice_id = i.id WHERE ii.service_id = ? AND i.status <> 'draft' ORDER BY i.id DESC LIMIT 10", [$id]),
+            'appDomains' => $this->appDomains($s),
         ]);
+    }
+
+    /** Domains attached to the client's app — shown on the portal so they can point their own domain. */
+    private function appDomains(array $s): array
+    {
+        if ($s['type'] !== 'app' || !$s['provider_username'] || $s['status'] === 'terminated') {
+            return [];
+        }
+        try {
+            $provider = $this->appProvider($s);
+            $r = $provider->listDomains((string) $s['provider_username']);
+            return $r->success ? (array) $r->data : [];
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    private function appProvider(array $s): VercelSupabaseProvider
+    {
+        $row = db()->fetch('SELECT * FROM hosting_providers WHERE id = ?', [$s['provider_id']]);
+        $provider = $row ? ProviderRegistry::make($row) : null;
+        if (!$provider instanceof VercelSupabaseProvider) {
+            throw new \RuntimeException('This service is not on an app hosting provider.');
+        }
+        return $provider;
+    }
+
+    public function domainAdd(int $id): never
+    {
+        $s = $this->service($id);
+        if ($s['type'] !== 'app' || !$s['provider_username'] || $s['status'] !== 'active') {
+            flash('error', 'Domain management is available for active app services.');
+            redirect('/client/services/' . $id);
+        }
+        $domain = strtolower(trim((string) Request::input('domain', '')));
+        if (!preg_match('/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/', $domain)) {
+            flash('error', 'Enter a valid domain name (e.g. app.yourbusiness.co.zw).');
+            redirect('/client/services/' . $id);
+        }
+        try {
+            $r = $this->appProvider($s)->attachDomain((string) $s['provider_username'], $domain);
+            flash($r->success ? 'success' : 'error', $r->message);
+        } catch (\Throwable $e) {
+            flash('error', 'Could not attach domain: ' . $e->getMessage());
+        }
+        redirect('/client/services/' . $id);
+    }
+
+    public function domainRemove(int $id): never
+    {
+        $s = $this->service($id);
+        if ($s['type'] !== 'app' || !$s['provider_username']) {
+            flash('error', 'Domain management is available for app services.');
+            redirect('/client/services/' . $id);
+        }
+        $domain = strtolower(trim((string) Request::input('domain', '')));
+        try {
+            $r = $this->appProvider($s)->removeDomain((string) $s['provider_username'], $domain);
+            flash($r->success ? 'success' : 'error', $r->message);
+        } catch (\Throwable $e) {
+            flash('error', 'Could not remove domain: ' . $e->getMessage());
+        }
+        redirect('/client/services/' . $id);
     }
 
     /** Generate the renewal invoice and take the client to pay it. */

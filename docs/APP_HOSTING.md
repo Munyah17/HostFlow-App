@@ -34,11 +34,26 @@ Get tokens: Vercel → Account Settings → Tokens (scope to the team);
 Supabase → Account → Access Tokens. Project ref is in the Supabase
 dashboard URL (`supabase.com/dashboard/project/<ref>`).
 
+## Admin dashboard
+
+`/app-hosting` is a dedicated dashboard: per-provider slot usage
+(X of max slots free), active/suspended counts, and live per-app
+database size (queried from the schema via the Supabase Management API).
+
+The service detail page (`/hosting/view/{id}`) shows the app slug, DB
+size, attached domains, and attach/remove domain forms.
+
+## Client portal (white-label)
+
+Clients see "App hosting" — never Vercel or Supabase. The service page
+shows the live URL and a **custom domain manager**: clients attach their
+own domain (e.g. `app.client.co.zw`); DNS verification instructions are
+shown. The raw Vercel control-panel link is hidden for app services.
+
 ## Limits (by design — small apps only)
 
 - All slots share one Supabase project's auth pool, compute and bandwidth.
 - The "2 GB per client" figure is a logical allotment tracked in the UI,
   not a hard Postgres quota.
-- Custom domains must be attached to the Vercel project manually (or via
-  Vercel dashboard); the app does not yet automate DNS/domain attach.
-- Client "login" links to the Vercel dashboard — there is no SSO.
+- Domain attach calls the Vercel API; DNS must still be pointed manually
+  (A → 76.76.21.21 or CNAME → cname.vercel-dns.com).

@@ -1,5 +1,5 @@
 <?php
-$typeLabels = ['web' => 'web hosting', 'nodejs' => 'Node.js hosting', 'email' => 'email hosting', 'vps' => 'VPS'];
+$typeLabels = ['web' => 'web hosting', 'nodejs' => 'Node.js hosting', 'email' => 'email hosting', 'vps' => 'VPS', 'app' => 'app hosting'];
 $typeLabel = $typeLabels[$type] ?? 'hosting';
 ?>
 <?= view('components.heading', [

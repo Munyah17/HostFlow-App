@@ -181,6 +181,40 @@ $isVps = $s['type'] === 'vps';
 </div>
 <?php endif; ?>
 
+<?php if ($s['type'] === 'app'): ?>
+<div class="card">
+  <div class="card-head"><h3>App deployment</h3></div>
+  <?php if ($s['provider_username']): ?>
+    <dl class="details">
+      <div><dt>App slug</dt><dd class="mono"><?= e($s['provider_username']) ?></dd></div>
+      <div><dt>Database size</dt><dd><?= $appSchemaMb !== null ? e(number_format($appSchemaMb, 1)) . ' MB' : '—' ?> <small class="muted">of 2 GB slot</small></dd></div>
+      <div><dt>Live URL</dt><dd class="mono"><?= e($s['provider_username']) ?>.vercel.app</dd></div>
+    </dl>
+    <h4 class="mt-14">Custom domains</h4>
+    <?php if ($appDomains): ?>
+      <ul class="small">
+        <?php foreach ($appDomains as $d): ?>
+          <li class="mono"><?= e($d) ?>
+            <form method="post" action="<?= url('/hosting/' . $s['id'] . '/app-domain/remove') ?>" class="inline"><?= csrf_field() ?><input type="hidden" name="domain" value="<?= e($d) ?>"><button class="btn small ghost" type="submit">Remove</button></form>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+      <p class="help">After attaching, point the domain's DNS at Vercel (A record → 76.76.21.21, or CNAME → cname.vercel-dns.com) to verify.</p>
+    <?php else: ?>
+      <p class="small muted">No custom domains yet — the app is reachable at <?= e($s['provider_username']) ?>.vercel.app</p>
+    <?php endif; ?>
+    <form method="post" action="<?= url('/hosting/' . $s['id'] . '/app-domain') ?>" class="inline-form mt-10">
+      <?= csrf_field() ?>
+      <input type="text" name="domain" placeholder="app.client.co.zw" required maxlength="253">
+      <button class="btn ghost" type="submit">Attach domain</button>
+    </form>
+  <?php else: ?>
+    <div class="empty">Not provisioned yet — the app slug, Vercel project and Supabase schema are created when the service is provisioned.</div>
+  <?php endif; ?>
+  <p class="help">Suspend pauses the Vercel deployment (data retained); terminate deletes the project and drops the database schema.</p>
+</div>
+<?php endif; ?>
+
 <div class="columns">
   <div class="card">
     <div class="card-head"><h3>Billing history</h3></div>

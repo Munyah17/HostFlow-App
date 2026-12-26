@@ -65,6 +65,8 @@ return function (Router $r): void {
         $r->post('/hosting/{id}/provision', [Admin\ServiceController::class, 'provision']);
         $r->post('/hosting/{id}/vps-provision', [Admin\ServiceController::class, 'vpsProvision']);
         $r->post('/hosting/{id}/vps-details', [Admin\ServiceController::class, 'vpsDetails']);
+        $r->post('/hosting/{id}/app-domain', [Admin\ServiceController::class, 'appDomainAdd']);
+        $r->post('/hosting/{id}/app-domain/remove', [Admin\ServiceController::class, 'appDomainRemove']);
         $r->post('/hosting/{id}/suspend', [Admin\ServiceController::class, 'suspend']);
         $r->post('/hosting/{id}/unsuspend', [Admin\ServiceController::class, 'unsuspend']);
         $r->post('/hosting/{id}/change-plan', [Admin\ServiceController::class, 'changePlan']);
@@ -208,6 +210,8 @@ return function (Router $r): void {
         $r->post('/services/{id}/renew', [Client\ServiceController::class, 'renew']);
         $r->post('/services/{id}/change-plan', [Client\ServiceController::class, 'changePlan']);
         $r->post('/services/{id}/login', [Client\ServiceController::class, 'login']);
+        $r->post('/services/{id}/domain', [Client\ServiceController::class, 'domainAdd']);
+        $r->post('/services/{id}/domain/remove', [Client\ServiceController::class, 'domainRemove']);
         $r->get('/domains', [Client\DomainController::class, 'index']);
         $r->get('/domains/check', [Client\DomainController::class, 'check']);
         $r->get('/domains/order', [Client\DomainController::class, 'order']);

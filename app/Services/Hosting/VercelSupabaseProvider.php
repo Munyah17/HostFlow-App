@@ -178,6 +178,21 @@ final class VercelSupabaseProvider implements HostingProviderInterface
         return ProviderResult::ok('OK', ['type' => 'vercel_supabase', 'max_slots' => $this->maxSlots()]);
     }
 
+    /** Slot limit from a provider DB row without constructing the provider (tolerant of bad/missing creds). */
+    public static function slotLimitFromRow(array $provider): int
+    {
+        $raw = (string) ($provider['api_token'] ?? '');
+        if ($raw === '') {
+            return 4;
+        }
+        try {
+            $cfg = json_decode(Crypto::decrypt($raw), true);
+        } catch (\Throwable) {
+            return 4;
+        }
+        return max(1, (int) (is_array($cfg) ? ($cfg['max_slots'] ?? 4) : 4));
+    }
+
     private function maxSlots(): int
     {
         return max(1, (int) ($this->cfg['max_slots'] ?? 4));
@@ -380,6 +395,81 @@ final class VercelSupabaseProvider implements HostingProviderInterface
     public function deletePackage(string $name): ProviderResult
     {
         return ProviderResult::fail('Package management is not supported by the Vercel + Supabase provider (slots are automatic).');
+    }
+
+    // --------------------------------------------------- app-level extras
+    // Not part of HostingProviderInterface — used by the app-hosting admin
+    // dashboard and the client domain manager. All take the project slug
+    // (services.provider_username).
+
+    /** Attach a custom domain to the client's Vercel project. */
+    public function attachDomain(string $project, string $domain): ProviderResult
+    {
+        $id = $this->projectId($project);
+        if ($id === null) {
+            return ProviderResult::fail("App '{$project}' not found on Vercel.", null, true);
+        }
+        $r = $this->vercel('/v10/projects/' . rawurlencode($id) . '/domains', 'POST', ['name' => strtolower(trim($domain))]);
+        $status = (int) ($r['status'] ?? 0);
+        if ($status === 200 || $status === 201 || $status === 409) {
+            // 409 = already attached; treat as success-ish but report it.
+            return ProviderResult::ok($status === 409 ? "Domain '{$domain}' is already attached." : "Domain '{$domain}' attached. Point its DNS at Vercel to verify.", $r['json']);
+        }
+        return ProviderResult::fail('Domain attach failed (' . $status . '): ' . json_encode($r['json'] ?? $r['error']));
+    }
+
+    /** Remove a custom domain from the client's Vercel project. */
+    public function removeDomain(string $project, string $domain): ProviderResult
+    {
+        $id = $this->projectId($project);
+        if ($id === null) {
+            return ProviderResult::fail("App '{$project}' not found on Vercel.", null, true);
+        }
+        $r = $this->vercel('/v9/projects/' . rawurlencode($id) . '/domains/' . rawurlencode(strtolower(trim($domain))), 'DELETE');
+        $status = (int) ($r['status'] ?? 0);
+        if ($status === 200 || $status === 204 || $status === 404) {
+            return ProviderResult::ok("Domain '{$domain}' removed.");
+        }
+        return ProviderResult::fail('Domain removal failed (' . $status . '): ' . json_encode($r['json'] ?? $r['error']));
+    }
+
+    /** List domains attached to the client's Vercel project. data: list of domain names. */
+    public function listDomains(string $project): ProviderResult
+    {
+        $id = $this->projectId($project);
+        if ($id === null) {
+            return ProviderResult::fail("App '{$project}' not found on Vercel.", null, true);
+        }
+        $r = $this->vercel('/v9/projects/' . rawurlencode($id) . '/domains');
+        if (($r['status'] ?? 0) !== 200 || !is_array($r['json']['domains'] ?? null)) {
+            return ProviderResult::fail('Could not list domains (' . ($r['status'] ?? 'no response') . ').');
+        }
+        return ProviderResult::ok('OK', array_values(array_map(
+            fn ($d) => is_array($d) ? (string) ($d['name'] ?? '') : (string) $d,
+            $r['json']['domains']
+        )));
+    }
+
+    /** Total on-disk size of the client's schema in MB (all tables + indexes). */
+    public function schemaSizeMb(string $slug): ?float
+    {
+        if (!self::validSlug($slug)) {
+            return null;
+        }
+        try {
+            $r = $this->sql(
+                "SELECT COALESCE(SUM(pg_total_relation_size(c.oid)), 0) AS bytes
+                 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname = '" . $slug . "' AND c.relkind IN ('r','i')"
+            );
+            if (($r['status'] ?? 0) !== 200 && ($r['status'] ?? 0) !== 201) {
+                return null;
+            }
+            $bytes = (float) ($r['json'][0]['bytes'] ?? 0);
+            return round($bytes / 1048576, 1);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     // ------------------------------------------------------------- transport
