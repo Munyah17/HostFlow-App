@@ -525,18 +525,21 @@ legend { color: var(--blue-800); }
 [data-theme="dark"] .site-cta { background: linear-gradient(135deg, var(--blue-900), var(--blue-800)); }
 
 /* ---------- Boxed data tables (List Accounts etc.) ---------- */
-.table-scroll.boxed{border:1.5px solid #334155;border-radius:12px;background:#fff;box-shadow:var(--shadow-sm);max-height:74vh;overflow:auto}
-.table-scroll.boxed table.data{border-collapse:separate;border-spacing:0;font-size:13.5px;background:rgba(100,116,139,.08)}
-.table-scroll.boxed table.data td{font-weight:500;padding-top:11px;padding-bottom:11px}
-.table-scroll.boxed table.data thead th{position:sticky;top:0;z-index:3;background:var(--blue-50);border-bottom:2px solid #334155;border-right:1.5px solid #334155;white-space:nowrap;font-size:11.5px}
+.table-scroll.boxed{border:1px solid #b6bfce;border-radius:8px;background:#fff;box-shadow:var(--shadow-sm);max-height:74vh;overflow:auto}
+.table-scroll.boxed table.data{border-collapse:separate;border-spacing:0;font-size:13px;background:#fff}
+.table-scroll.boxed table.data td{font-weight:500;padding-top:0;padding-bottom:0;height:34px;vertical-align:middle;white-space:nowrap}
+.table-scroll.boxed table.data thead th{position:sticky;top:0;z-index:3;background:#334155;color:#fff;border-bottom:1px solid #334155;border-right:1px solid #475569;white-space:nowrap;font-size:11px;padding-top:0;padding-bottom:0;height:32px;vertical-align:middle}
+.table-scroll.boxed table.data thead th a{color:#fff;text-decoration:none}
+.table-scroll.boxed table.data thead th a:hover{color:#dbe7ff}
 .table-scroll.boxed table.data thead th:last-child{border-right:0}
-.table-scroll.boxed table.data tbody td{border-bottom:1.5px solid #475569;border-right:1.5px solid #475569}
+.table-scroll.boxed table.data tbody td{border-bottom:1px solid #8f99ab;border-right:1px solid #c3cad6}
+.table-scroll.boxed table.data tbody tr:nth-child(even) td{background:#f2f4f8}
 .table-scroll.boxed table.data tbody tr:last-child td{border-bottom:0}
-.table-scroll.boxed table.data td:first-child,.table-scroll.boxed table.data th:first-child{padding-left:14px}
-.table-scroll.boxed table.data td:last-child,.table-scroll.boxed table.data th:last-child{padding-right:14px;border-right:0}
-.table-scroll.boxed table.data tbody tr:hover td{background:var(--blue-50)}
-.table-scroll.boxed table.data tr.row-suspended td{background:rgba(197,68,85,.05)}
-.table-scroll.boxed table.data tr.row-suspended:hover td{background:rgba(197,68,85,.1)}
+.table-scroll.boxed table.data td:first-child,.table-scroll.boxed table.data th:first-child{padding-left:10px}
+.table-scroll.boxed table.data td:last-child,.table-scroll.boxed table.data th:last-child{padding-right:10px;border-right:0}
+.table-scroll.boxed table.data tbody tr:hover td{background:#e2e9f6}
+.table-scroll.boxed table.data tr.row-suspended td{background:rgba(197,68,85,.09)}
+.table-scroll.boxed table.data tr.row-suspended:hover td{background:rgba(197,68,85,.15)}
 .more-actions .menu.wide{min-width:300px}
 .more-actions .menu.wide .inline-form{flex-direction:column;align-items:stretch;gap:6px}
 .more-actions .menu.wide .inline-form input{width:100%}

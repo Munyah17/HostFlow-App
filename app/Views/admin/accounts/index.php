@@ -108,12 +108,11 @@ $ownerOf = function (array $a) use ($linked, $assignments) {
       $ownerId = $owner['id'] ?? 0;
     ?>
       <tr class="<?= !empty($a['suspended']) ? 'row-suspended' : '' ?>">
-        <td class="wrap"><a href="http://<?= e($a['domain']) ?>/" target="_blank" rel="noopener"><?= e($a['domain']) ?></a><?php if (!empty($a['temporary'])): ?> <?= badge('muted', 'temp') ?><?php endif; ?><?php if (!empty($a['is_locked'])): ?> <?= badge('suspended', 'locked') ?><?php endif; ?></td>
+        <td><a href="http://<?= e($a['domain']) ?>/" target="_blank" rel="noopener"><?= e($a['domain']) ?></a><?php if (!empty($a['temporary'])): ?> <?= badge('muted', 'temp') ?><?php endif; ?><?php if (!empty($a['is_locked'])): ?> <?= badge('suspended', 'locked') ?><?php endif; ?></td>
         <td><span class="mono"><?= e($u) ?></span><?php if (!empty($a['noshell'])): ?> <small class="muted" title="No shell access">&#128274;</small><?php endif; ?></td>
         <td>
           <?php if ($owner): ?>
-            <a href="<?= url('/customers/view/' . $owner['id']) ?>"><?= e($owner['name']) ?></a>
-            <br><small class="muted"><?= e(str_limit((string) $owner['email'], 26)) ?><?= $owner['via'] === 'service' ? ' · service' : '' ?></small>
+            <a href="<?= url('/customers/view/' . $owner['id']) ?>"><?= e(str_limit((string) $owner['name'], 22)) ?></a> <small class="muted"><?= e(str_limit((string) $owner['email'], 24)) ?><?= $owner['via'] === 'service' ? '·svc' : '' ?></small>
           <?php else: ?>
             <span class="muted">Unassigned</span>
           <?php endif; ?>
@@ -124,7 +123,7 @@ $ownerOf = function (array $a) use ($linked, $assignments) {
         <td class="text-right"><small><?= isset($a['disk_used_mb']) ? e($fmtMb($a['disk_used_mb'])) . ' / ' . ($a['disk_limit_mb'] !== null ? e($fmtMb($a['disk_limit_mb'])) : '∞') : '—' ?></small></td>
         <td class="text-right"><small><?= $b ? e($fmtBytes($b['used_bytes'])) . ($b['limit_bytes'] ? ' / ' . e($fmtBytes($b['limit_bytes'])) : '') : '<span class="muted">—</span>' ?></small></td>
         <td><small class="muted"><?= e(date_fmt($a['created_at'] ?? null)) ?></small></td>
-        <td><?= !empty($a['suspended']) ? badge('suspended') . ($a['suspend_reason'] ? '<br><small class="muted">' . e(str_limit($a['suspend_reason'], 40)) . '</small>' : '') : badge('active') ?></td>
+        <td><?= !empty($a['suspended']) ? badge('suspended') . ($a['suspend_reason'] ? ' <small class="muted">' . e(str_limit($a['suspend_reason'], 24)) . '</small>' : '') : badge('active') ?></td>
         <td><?= $l ? '<a href="' . url('/hosting/view/' . $l['id']) . '">' . e($l['domain']) . '</a> ' . badge($l['status']) : '<span class="muted">—</span>' ?></td>
         <td class="text-right">
           <div class="acct-actions">
