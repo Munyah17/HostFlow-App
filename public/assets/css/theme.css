@@ -527,11 +527,12 @@ legend { color: var(--blue-800); }
 /* ---------- Boxed data tables (List Accounts etc.) ---------- */
 .table-scroll.boxed{border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:var(--shadow-sm);max-height:74vh;overflow:auto}
 .table-scroll.boxed table.data{border-collapse:separate;border-spacing:0}
-.table-scroll.boxed table.data thead th{position:sticky;top:0;z-index:3;background:var(--blue-50);border-bottom:1px solid var(--blue-100);box-shadow:0 1px 0 var(--line);white-space:nowrap}
-.table-scroll.boxed table.data tbody td{border-bottom:1px solid #eef2f7}
+.table-scroll.boxed table.data thead th{position:sticky;top:0;z-index:3;background:var(--blue-50);border-bottom:2px solid var(--blue-100);border-right:1px solid #dbe5f7;white-space:nowrap}
+.table-scroll.boxed table.data thead th:last-child{border-right:0}
+.table-scroll.boxed table.data tbody td{border-bottom:1px solid #e3e9f2;border-right:1px solid #edf1f8}
 .table-scroll.boxed table.data tbody tr:last-child td{border-bottom:0}
 .table-scroll.boxed table.data td:first-child,.table-scroll.boxed table.data th:first-child{padding-left:14px}
-.table-scroll.boxed table.data td:last-child,.table-scroll.boxed table.data th:last-child{padding-right:14px}
+.table-scroll.boxed table.data td:last-child,.table-scroll.boxed table.data th:last-child{padding-right:14px;border-right:0}
 .table-scroll.boxed table.data tbody tr:hover td{background:var(--blue-50)}
 .table-scroll.boxed table.data tr.row-suspended td{background:rgba(197,68,85,.05)}
 .table-scroll.boxed table.data tr.row-suspended:hover td{background:rgba(197,68,85,.1)}
@@ -539,4 +540,5 @@ legend { color: var(--blue-800); }
 .more-actions .menu.wide .inline-form{flex-direction:column;align-items:stretch;gap:6px}
 .more-actions .menu.wide .inline-form input{width:100%}
 [data-theme="dark"] .table-scroll.boxed{background:var(--card)}
-[data-theme="dark"] .table-scroll.boxed table.data tbody td{border-bottom-color:var(--line)}
+[data-theme="dark"] .table-scroll.boxed table.data thead th{border-right-color:var(--line)}
+[data-theme="dark"] .table-scroll.boxed table.data tbody td{border-bottom-color:var(--line);border-right-color:var(--line)}
