@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services\WhatsApp;
 
+use App\Controllers\Admin\AbuseController;
+use App\Services\Hosting\ProviderRegistry;
+use App\Services\InvoiceService;
 use App\Services\Notifications\NotificationService;
+use App\Services\PaymentService;
 use App\Services\ProvisioningService;
 use App\Services\Settings;
 
@@ -13,8 +17,9 @@ use App\Services\Settings;
  *
  * A staff member (users.role admin/super_admin with a matching phone number)
  * sends "admin"/"staff"/"panel", enters the admin PIN (Settings → Notifications),
- * and gets a menu covering the whole operation: dashboard, customers, invoices,
- * services (suspend/unsuspend), support tickets (view + reply) and payments.
+ * and gets a menu covering the whole operation: dashboard, customers, invoices
+ * (view, create, record manual payments), services (suspend/unsuspend), support
+ * tickets (view + reply), payments, Trust & Safety flags and WHM server accounts.
  *
  * Session state lives in whatsapp_sessions like the client bot; the admin flag
  * and user id are stored in the session data JSON.
@@ -24,6 +29,8 @@ final class WhatsAppAdmin
     public const S_PIN = 'admin_pin';
     public const S_SEARCH = 'admin_customer_search';
     public const S_TICKET_REPLY = 'admin_ticket_reply';
+    public const S_INV_NEW = 'admin_invoice_new';
+    public const S_PAY = 'admin_payment';
 
     private const MAX_PIN_ATTEMPTS = 5;
 
@@ -31,7 +38,7 @@ final class WhatsAppAdmin
     public static function isAdminSession(array $session): bool
     {
         $data = json_decode((string) ($session['data'] ?? ''), true);
-        return is_array($data) && (($data['mode'] ?? '') === 'admin' || in_array($session['state'] ?? '', [self::S_PIN, self::S_SEARCH, self::S_TICKET_REPLY], true));
+        return is_array($data) && (($data['mode'] ?? '') === 'admin' || in_array($session['state'] ?? '', [self::S_PIN, self::S_SEARCH, self::S_TICKET_REPLY, self::S_INV_NEW, self::S_PAY], true));
     }
 
     /** Entry point: staff member requests admin access. */
@@ -86,6 +93,8 @@ final class WhatsAppAdmin
             self::S_PIN => self::stepPin($phone, $data, $text),
             self::S_SEARCH => self::stepCustomerSearch($phone, $data, $text),
             self::S_TICKET_REPLY => self::stepTicketReply($phone, $data, $text),
+            self::S_INV_NEW => self::stepInvoiceNew($phone, $data, $text),
+            self::S_PAY => self::stepPayment($phone, $data, $text),
             default => self::handleChoice($phone, $data, $text),
         };
     }
@@ -133,6 +142,8 @@ final class WhatsAppAdmin
             ['id' => 'adm_services', 'title' => 'Services', 'description' => 'Recent services, suspend/unsuspend'],
             ['id' => 'adm_tickets', 'title' => 'Support tickets', 'description' => 'Open tickets & replies'],
             ['id' => 'adm_payments', 'title' => 'Payments', 'description' => 'Recent payments received'],
+            ['id' => 'adm_abuse', 'title' => 'Trust & Safety', 'description' => 'Abuse flags & violations'],
+            ['id' => 'adm_accounts', 'title' => 'Server accounts', 'description' => 'WHM account status'],
             ['id' => 'adm_exit', 'title' => 'Exit admin mode', 'description' => 'Back to client mode'],
         ]);
     }
@@ -147,6 +158,8 @@ final class WhatsAppAdmin
             'adm_services' => 'services', 'services' => 'services',
             'adm_tickets' => 'tickets', 'tickets' => 'tickets',
             'adm_payments' => 'payments', 'payments' => 'payments',
+            'adm_abuse' => 'abuse', 'abuse' => 'abuse', 'flags' => 'abuse', 'trust & safety' => 'abuse',
+            'adm_accounts' => 'accounts', 'accounts' => 'accounts', 'server accounts' => 'accounts',
             'adm_exit' => 'exit', 'exit' => 'exit',
             'adm_menu' => 'menu', 'menu' => 'menu',
         ];
@@ -165,6 +178,8 @@ final class WhatsAppAdmin
             'services' => self::showServices($phone),
             'tickets' => self::showTickets($phone),
             'payments' => self::showPayments($phone),
+            'abuse' => self::showAbuseFlags($phone),
+            'accounts' => self::showServerAccounts($phone),
             'exit' => self::exitAdmin($phone),
             'menu' => self::sendMenu($phone, $data),
             default => self::sendMenu($phone, $data),
@@ -183,6 +198,13 @@ final class WhatsAppAdmin
             'uns' => self::unsuspendService($phone, $data, $id),
             'tick' => self::showTicket($phone, $data, $id),
             'trep' => self::startTicketReply($phone, $data, $id),
+            'flag' => self::showFlag($phone, $data, $id),
+            'fres' => self::resolveFlag($phone, $data, $id, 'resolved'),
+            'fdis' => self::resolveFlag($phone, $data, $id, 'dismissed'),
+            'frev' => self::resolveFlag($phone, $data, $id, 'under_review'),
+            'cnew' => self::startInvoice($phone, $data, $id),
+            'cflag' => self::showCustomerFlags($phone, $data, $id),
+            'ipay' => self::startPayment($phone, $data, $id),
             default => self::sendMenu($phone, $data),
         };
     }
@@ -252,17 +274,20 @@ Collected this month: " . money((float) $month['total']);
         $balance = (float) db()->fetchColumn("SELECT COALESCE(SUM(total - amount_paid),0) FROM invoices WHERE customer_id = ? AND status IN ('pending','overdue')", [$id]);
         $services = (int) db()->fetchColumn("SELECT COUNT(*) FROM services WHERE customer_id = ? AND status NOT IN ('terminated','cancelled')", [$id]);
         $domains = (int) db()->fetchColumn("SELECT COUNT(*) FROM domains WHERE customer_id = ? AND status NOT IN ('transferred_away','cancelled')", [$id]);
+        $openFlags = (int) db()->fetchColumn("SELECT COUNT(*) FROM abuse_flags WHERE customer_id = ? AND status IN ('open','under_review')", [$id]);
         $body = "👤 *" . ($c['business_name'] ?: $c['full_name']) . "*
 Email: {$c['email']}
 Phone: " . ($c['phone'] ?: '—') . "
 Status: " . status_label($c['status']) . "
 Services: {$services} · Domains: {$domains}
 Balance due: " . money($balance) . "
+" . ($openFlags ? "⚠ Trust & Safety: {$openFlags} open flag(s)" : '✅ No open safety flags') . "
 Portal: " . absolute_url('/customers/view/' . $id);
-        WhatsAppApi::buttons($phone, $body, [
-            ['id' => 'adm_cinv_' . $id, 'title' => 'Invoices'],
-            ['id' => 'adm_csvc_' . $id, 'title' => 'Services'],
-            ['id' => 'adm_menu', 'title' => 'Menu'],
+        WhatsAppApi::list($phone, $body, 'Customer actions', [
+            ['id' => 'adm_cinv_' . $id, 'title' => 'Invoices', 'description' => 'View & record payments'],
+            ['id' => 'adm_csvc_' . $id, 'title' => 'Services', 'description' => 'Plans, status, suspend'],
+            ['id' => 'adm_cnew_' . $id, 'title' => 'New invoice', 'description' => 'Bill this customer'],
+            ['id' => 'adm_cflag_' . $id, 'title' => 'Safety flags', 'description' => 'Abuse reports on file'],
         ]);
     }
 
@@ -324,10 +349,10 @@ Portal: " . absolute_url('/customers/view/' . $id);
             self::say($phone, 'Invoice not found.');
             return;
         }
-        $items = db()->fetchAll('SELECT description, quantity, unit_price, total FROM invoice_items WHERE invoice_id = ?', [$id]);
+        $items = db()->fetchAll('SELECT description, quantity, unit_price, amount FROM invoice_items WHERE invoice_id = ?', [$id]);
         $lines = '';
         foreach (array_slice($items, 0, 5) as $it) {
-            $lines .= "• {$it['description']} — " . money($it['total']) . "\n";
+            $lines .= "• {$it['description']} — " . money($it['amount']) . "\n";
         }
         $body = "🧾 *Invoice {$i['number']}*
 Customer: " . ($i['business_name'] ?: $i['full_name']) . "
@@ -335,7 +360,11 @@ Total: " . money($i['total']) . " {$i['currency']} · Paid: " . money($i['amount
 Status: " . status_label($i['status']) . " · Due: " . date_fmt($i['due_date']) . "
 {$lines}
 Portal: " . absolute_url('/billing/invoices/view/' . $id);
-        self::say($phone, $body);
+        $rows = [['id' => 'adm_menu', 'title' => 'Menu', 'description' => 'Back to admin menu']];
+        if (InvoiceService::isPayable($i)) {
+            array_unshift($rows, ['id' => 'adm_ipay_' . $id, 'title' => 'Record payment', 'description' => money(InvoiceService::balance($i)) . ' outstanding']);
+        }
+        WhatsAppApi::list($phone, $body, 'Invoice actions', $rows);
     }
 
     // ---------------------------------------------------------------- services
@@ -496,6 +525,205 @@ Portal: " . absolute_url('/support/tickets/' . $id);
         }
         $body .= "\nPortal: " . absolute_url('/payments');
         self::say($phone, $body);
+    }
+
+    // ------------------------------------------------------- trust & safety
+
+    private static function showAbuseFlags(string $phone, ?int $customerId = null): void
+    {
+        $where = "f.status IN ('open','under_review')";
+        $params = [];
+        if ($customerId) {
+            $where .= ' AND f.customer_id = ?';
+            $params[] = $customerId;
+        }
+        $rows = db()->fetchAll(
+            "SELECT f.*, c.full_name, c.business_name, s.domain AS service_domain
+             FROM abuse_flags f JOIN customers c ON c.id = f.customer_id
+             LEFT JOIN services s ON s.id = f.service_id
+             WHERE {$where}
+             ORDER BY FIELD(f.severity,'critical','high','medium','low'), f.created_at DESC LIMIT 10",
+            $params
+        );
+        if (!$rows) {
+            self::say($phone, 'No open Trust & Safety flags' . ($customerId ? ' for this customer' : '') . '. ✅');
+            return;
+        }
+        $items = [];
+        foreach ($rows as $f) {
+            $type = AbuseController::TYPES[$f['flag_type']] ?? ucfirst(str_replace('_', ' ', (string) $f['flag_type']));
+            $items[] = ['id' => 'adm_flag_' . $f['id'], 'title' => str_limit($type, 24), 'description' => ($f['business_name'] ?: $f['full_name']) . ' · ' . ucfirst($f['severity']) . ' · ' . status_label($f['status'])];
+        }
+        WhatsAppApi::list($phone, '🚩 Open Trust & Safety flags:', 'Flags', $items);
+    }
+
+    private static function showFlag(string $phone, array $data, int $id): void
+    {
+        $f = db()->fetch('SELECT f.*, c.full_name, c.business_name, c.email, s.domain AS service_domain FROM abuse_flags f JOIN customers c ON c.id = f.customer_id LEFT JOIN services s ON s.id = f.service_id WHERE f.id = ?', [$id]);
+        if (!$f) {
+            self::say($phone, 'Flag not found.');
+            return;
+        }
+        $type = AbuseController::TYPES[$f['flag_type']] ?? ucfirst(str_replace('_', ' ', (string) $f['flag_type']));
+        $body = "🚩 *Flag #{$f['id']} — {$type}*
+Customer: " . ($f['business_name'] ?: $f['full_name']) . " <{$f['email']}>
+Severity: " . ucfirst($f['severity']) . " · Status: " . status_label($f['status']) . "
+" . ($f['service_domain'] ? "Service: {$f['service_domain']}\n" : '') . "Title: {$f['title']}\n"
+            . ($f['details'] ? 'Details: ' . str_limit($f['details'], 300) . "\n" : '')
+            . 'Reported: ' . date_fmt($f['created_at']) . "\nPortal: " . absolute_url('/trust-safety');
+        $rows = [['id' => 'adm_menu', 'title' => 'Menu', 'description' => 'Back to admin menu']];
+        if (!in_array($f['status'], ['resolved', 'dismissed'], true)) {
+            array_unshift($rows, ['id' => 'adm_frev_' . $id, 'title' => 'Under review', 'description' => 'Mark as being investigated']);
+            array_unshift($rows, ['id' => 'adm_fdis_' . $id, 'title' => 'Dismiss', 'description' => 'No violation found']);
+            array_unshift($rows, ['id' => 'adm_fres_' . $id, 'title' => 'Resolve', 'description' => 'Violation confirmed & handled']);
+        }
+        WhatsAppApi::list($phone, $body, 'Flag actions', $rows);
+    }
+
+    private static function resolveFlag(string $phone, array $data, int $id, string $action): void
+    {
+        $f = db()->fetch('SELECT * FROM abuse_flags WHERE id = ?', [$id]);
+        if (!$f) {
+            self::say($phone, 'Flag not found.');
+            return;
+        }
+        $update = ['status' => $action, 'updated_at' => now()];
+        if ($action === 'under_review') {
+            $update['resolved_by'] = null;
+            $update['resolved_at'] = null;
+        } else {
+            $update['resolved_by'] = (int) ($data['admin_uid'] ?? 0) ?: null;
+            $update['resolved_at'] = now();
+            $update['resolution_note'] = 'Handled via WhatsApp admin';
+        }
+        db()->update('abuse_flags', $update, 'id = :id', ['id' => $id]);
+        audit('whatsapp.abuse_flag_' . $action, 'abuse_flag', $id, ['customer_id' => $f['customer_id'], 'flag_type' => $f['flag_type']]);
+        self::say($phone, '✅ Flag #' . $id . ' marked ' . status_label($action) . '.');
+        self::showFlag($phone, $data, $id);
+    }
+
+    private static function showCustomerFlags(string $phone, array $data, int $customerId): void
+    {
+        self::showAbuseFlags($phone, $customerId);
+    }
+
+    // ------------------------------------------------------- server accounts
+
+    private static function showServerAccounts(string $phone): void
+    {
+        $provider = db()->fetch("SELECT * FROM hosting_providers WHERE type = 'cpanel_whm' ORDER BY id LIMIT 1");
+        if (!$provider) {
+            self::say($phone, 'No cPanel/WHM provider is configured.');
+            return;
+        }
+        try {
+            $r = ProviderRegistry::make($provider)->listAccounts();
+        } catch (\Throwable $e) {
+            self::say($phone, 'Could not reach WHM: ' . str_limit($e->getMessage(), 120));
+            return;
+        }
+        if (!$r->success) {
+            self::say($phone, 'WHM error: ' . str_limit($r->message, 200));
+            return;
+        }
+        $accounts = $r->data;
+        $suspended = array_values(array_filter($accounts, fn ($a) => !empty($a['suspended'])));
+        $body = "🖥 *Server accounts* — {$provider['name']} ({$provider['hostname']})\n"
+            . 'Total: ' . count($accounts) . ' · Active: ' . (count($accounts) - count($suspended)) . ' · Suspended: ' . count($suspended) . "\n";
+        if ($suspended) {
+            $body .= "\n⛔ *Suspended:*\n";
+            foreach (array_slice($suspended, 0, 8) as $a) {
+                $body .= '• ' . ($a['domain'] ?: $a['username']) . ' (' . $a['username'] . ")\n";
+            }
+            if (count($suspended) > 8) {
+                $body .= '… +' . (count($suspended) - 8) . " more\n";
+            }
+        }
+        $body .= "\nFull console: " . absolute_url('/accounts');
+        self::say($phone, $body);
+    }
+
+    // ------------------------------------------------------------- invoicing
+
+    private static function startInvoice(string $phone, array $data, int $customerId): void
+    {
+        self::save($phone, self::S_INV_NEW, $data + ['customer_id' => $customerId]);
+        self::say($phone, 'Send the invoice line as: *amount description* — e.g. `25 DNS setup` or `120.50 Annual renewal`. One line per invoice. Send "cancel" to abort.');
+    }
+
+    private static function stepInvoiceNew(string $phone, array $data, string $text): void
+    {
+        $customerId = (int) ($data['customer_id'] ?? 0);
+        $customer = $customerId ? db()->fetch("SELECT * FROM customers WHERE id = ? AND status = 'active'", [$customerId]) : null;
+        if (!$customer) {
+            self::save($phone, self::S_IDLE_ADMIN, $data);
+            self::say($phone, 'Customer no longer exists.');
+            self::sendMenu($phone, $data);
+            return;
+        }
+        $line = trim($text);
+        if (!preg_match('/^\$?\s*(\d+(?:\.\d{1,2})?)\s+(.{3,200})$/us', $line, $m)) {
+            self::say($phone, 'Could not read that. Send it as *amount description*, e.g. `25 DNS setup`. Or "cancel" to abort.');
+            return;
+        }
+        $amount = round((float) $m[1], 2);
+        $description = trim($m[2]);
+        if ($amount <= 0) {
+            self::say($phone, 'Amount must be greater than zero. Try again or "cancel".');
+            return;
+        }
+        try {
+            $invoiceId = InvoiceService::create($customerId, [[
+                'description' => $description,
+                'unit_price' => $amount,
+                'item_type' => 'custom',
+            ]], ['created_by' => (int) ($data['admin_uid'] ?? 0) ?: null]);
+            InvoiceService::notifyCreated($invoiceId);
+        } catch (\Throwable $e) {
+            self::say($phone, 'Invoice failed: ' . str_limit($e->getMessage(), 200));
+            return;
+        }
+        $inv = db()->fetch('SELECT * FROM invoices WHERE id = ?', [$invoiceId]);
+        audit('whatsapp.invoice_created', 'invoice', $invoiceId, ['customer_id' => $customerId, 'total' => $inv['total'] ?? $amount]);
+        self::save($phone, self::S_IDLE_ADMIN, $data);
+        self::say($phone, "✅ Invoice *{$inv['number']}* created for " . money((float) $inv['total'], $inv['currency']) . " — {$description}\nThe customer has been notified.\n" . absolute_url('/billing/invoices/view/' . $invoiceId));
+        self::sendMenu($phone, $data);
+    }
+
+    // -------------------------------------------------------------- payments
+
+    private static function startPayment(string $phone, array $data, int $invoiceId): void
+    {
+        self::save($phone, self::S_PAY, $data + ['invoice_id' => $invoiceId]);
+        self::say($phone, 'Send the payment as: *amount method reference* — e.g. `50 cash RCPT-1042` or `120 bank TRF-8899`. Methods: cash, bank, mobile, other. Send "cancel" to abort.');
+    }
+
+    private static function stepPayment(string $phone, array $data, string $text): void
+    {
+        $invoiceId = (int) ($data['invoice_id'] ?? 0);
+        $line = trim($text);
+        if (!preg_match('/^(\d+(?:\.\d{1,2})?)\s+(cash|bank(?:_transfer)?|mobile(?:_money)?|other)\s+(\S.{0,98})$/i', $line, $m)) {
+            self::say($phone, 'Could not read that. Send it as *amount method reference*, e.g. `50 cash RCPT-1042`. Or "cancel" to abort.');
+            return;
+        }
+        $amount = round((float) $m[1], 2);
+        $method = match (strtolower($m[2])) {
+            'cash' => 'cash',
+            'bank', 'bank_transfer' => 'bank_transfer',
+            'mobile', 'mobile_money' => 'mobile_money',
+            default => 'other',
+        };
+        $reference = trim($m[3]);
+        try {
+            PaymentService::recordManual($invoiceId, $amount, $method, $reference, today(), 'Recorded via WhatsApp admin', (int) ($data['admin_uid'] ?? 0) ?: null);
+        } catch (\Throwable $e) {
+            self::say($phone, 'Payment failed: ' . str_limit($e->getMessage(), 200));
+            return;
+        }
+        $inv = db()->fetch('SELECT * FROM invoices WHERE id = ?', [$invoiceId]);
+        self::save($phone, self::S_IDLE_ADMIN, $data);
+        self::say($phone, '✅ Payment of ' . money($amount) . " recorded on invoice {$inv['number']}.\nStatus: " . status_label($inv['status']) . ' · Balance: ' . money(InvoiceService::balance($inv)) . "\n" . absolute_url('/billing/invoices/view/' . $invoiceId));
+        self::showInvoice($phone, $data, $invoiceId);
     }
 
     // ----------------------------------------------------------------- helpers
