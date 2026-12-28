@@ -10,38 +10,36 @@ use App\Services\InvoiceService;
 use App\Services\Notifications\NotificationService;
 use App\Services\PaymentService;
 use App\Services\ProvisioningService;
-use App\Services\Settings;
 
 /**
- * WhatsApp admin mode: PIN-protected staff access to the operation from chat.
+ * WhatsApp admin mode: staff access to the operation from chat.
  *
- * A staff member (users.role admin/super_admin with a matching phone number)
- * sends "admin"/"staff"/"panel", enters the admin PIN (Settings → Notifications),
- * and gets a menu covering the whole operation: dashboard, customers, invoices
- * (view, create, record manual payments), services (suspend/unsuspend), support
- * tickets (view + reply), payments, Trust & Safety flags and WHM server accounts.
+ * Identity is the phone number itself — the same harmonised roles as the web
+ * app. When a registered staff number (users.role admin/super_admin) sends
+ * "admin"/"staff"/"panel", they get the staff dashboard for their role:
+ * dashboard, customers, invoices (view, create, record manual payments),
+ * services (suspend/unsuspend), support tickets, payments, Trust & Safety
+ * flags and WHM server accounts. Super admins additionally get staff activity.
+ * Clients can never enter — their numbers simply are not staff numbers.
  *
- * Session state lives in whatsapp_sessions like the client bot; the admin flag
- * and user id are stored in the session data JSON.
+ * Session state lives in whatsapp_sessions like the client bot; the staff
+ * user id and role are stored in the session data JSON.
  */
 final class WhatsAppAdmin
 {
-    public const S_PIN = 'admin_pin';
     public const S_SEARCH = 'admin_customer_search';
     public const S_TICKET_REPLY = 'admin_ticket_reply';
     public const S_INV_NEW = 'admin_invoice_new';
     public const S_PAY = 'admin_payment';
 
-    private const MAX_PIN_ATTEMPTS = 5;
-
     /** True when this session is in (or entering) admin mode. */
     public static function isAdminSession(array $session): bool
     {
         $data = json_decode((string) ($session['data'] ?? ''), true);
-        return is_array($data) && (($data['mode'] ?? '') === 'admin' || in_array($session['state'] ?? '', [self::S_PIN, self::S_SEARCH, self::S_TICKET_REPLY, self::S_INV_NEW, self::S_PAY], true));
+        return is_array($data) && (($data['mode'] ?? '') === 'admin' || in_array($session['state'] ?? '', [self::S_SEARCH, self::S_TICKET_REPLY, self::S_INV_NEW, self::S_PAY], true));
     }
 
-    /** Entry point: staff member requests admin access. */
+    /** Entry point: staff member requests admin access — phone number is the credential. */
     public static function start(string $phone, array $session): void
     {
         $staff = self::staffByPhone($phone);
@@ -49,13 +47,11 @@ final class WhatsAppAdmin
             self::say($phone, 'Admin access is restricted to registered staff numbers. If you are staff, ask a Super Admin to add your WhatsApp number under Staff → Administrators.');
             return;
         }
-        $pinHash = (string) Settings::get('whatsapp_admin_pin', '');
-        if ($pinHash === '') {
-            self::say($phone, 'Admin mode is not configured yet. A Super Admin must set the WhatsApp admin PIN in Settings → Notifications first.');
-            return;
-        }
-        self::save($phone, self::S_PIN, ['mode' => 'admin', 'admin_uid' => (int) $staff['id'], 'pin_attempts' => 0]);
-        self::say($phone, '🔐 Admin mode — enter your PIN to continue. (Send "cancel" to abort.)');
+        $data = ['mode' => 'admin', 'admin_uid' => (int) $staff['id'], 'admin_role' => (string) $staff['role']];
+        self::save($phone, self::S_IDLE_ADMIN, $data);
+        $roleLabel = $staff['role'] === 'super_admin' ? 'Super Admin' : 'Admin';
+        self::say($phone, '🛠 Welcome, ' . explode(' ', trim((string) $staff['name']))[0] . "! You are signed in as *{$roleLabel}* — your staff dashboard is below.");
+        self::sendMenu($phone, $data);
     }
 
     /** Route an inbound message while in admin mode. */
@@ -65,32 +61,33 @@ final class WhatsAppAdmin
         $data = is_array($data) ? $data : [];
         $lower = mb_strtolower(trim($text));
 
+        // Re-verify staff status on every message: if the account was disabled
+        // or demoted since the session started, drop back to client mode.
+        $uid = (int) ($data['admin_uid'] ?? 0);
+        $stillStaff = $uid > 0 && db()->fetchColumn("SELECT COUNT(*) FROM users WHERE id = ? AND role IN ('super_admin','admin') AND status = 'active'", [$uid]);
+        if (!$stillStaff) {
+            self::save($phone, 'idle', []);
+            self::say($phone, 'Your staff access is no longer active. You are back in client mode — send "menu" for client options.');
+            return;
+        }
+
         // Global admin keywords.
         if (in_array($lower, ['exit', 'lock', 'logout', 'client'], true)) {
             self::exitAdmin($phone);
             return;
         }
         if ($lower === 'menu') {
-            if ($session['state'] === self::S_PIN) {
-                self::say($phone, 'Please enter your admin PIN first, or send "cancel" to abort.');
-                return;
-            }
             self::save($phone, self::S_IDLE_ADMIN, $data);
             self::sendMenu($phone, $data);
             return;
         }
         if (in_array($lower, ['cancel', 'back', 'stop'], true)) {
-            if ($session['state'] === self::S_PIN) {
-                self::exitAdmin($phone);
-            } else {
-                self::save($phone, self::S_IDLE_ADMIN, $data);
-                self::sendMenu($phone, $data);
-            }
+            self::save($phone, self::S_IDLE_ADMIN, $data);
+            self::sendMenu($phone, $data);
             return;
         }
 
         match ($session['state']) {
-            self::S_PIN => self::stepPin($phone, $data, $text),
             self::S_SEARCH => self::stepCustomerSearch($phone, $data, $text),
             self::S_TICKET_REPLY => self::stepTicketReply($phone, $data, $text),
             self::S_INV_NEW => self::stepInvoiceNew($phone, $data, $text),
@@ -99,34 +96,10 @@ final class WhatsAppAdmin
         };
     }
 
-    // ------------------------------------------------------------------ unlock
-
-    private static function stepPin(string $phone, array $data, string $text): void
-    {
-        $attempts = (int) ($data['pin_attempts'] ?? 0) + 1;
-        $hash = (string) Settings::get('whatsapp_admin_pin', '');
-        if ($hash !== '' && password_verify(trim($text), $hash)) {
-            unset($data['pin_attempts']);
-            self::save($phone, self::S_IDLE_ADMIN, $data);
-            $staff = db()->fetch('SELECT name, role FROM users WHERE id = ?', [(int) ($data['admin_uid'] ?? 0)]);
-            self::say($phone, '✅ Welcome back' . ($staff ? ', ' . explode(' ', $staff['name'])[0] : '') . '! Admin mode unlocked.');
-            self::sendMenu($phone, $data);
-            return;
-        }
-        if ($attempts >= self::MAX_PIN_ATTEMPTS) {
-            self::save($phone, 'idle', []);
-            self::say($phone, 'Too many incorrect PIN attempts. Admin mode locked — send "admin" to try again later.');
-            return;
-        }
-        $data['pin_attempts'] = $attempts;
-        self::save($phone, self::S_PIN, $data);
-        self::say($phone, "Incorrect PIN ({$attempts}/" . self::MAX_PIN_ATTEMPTS . ' attempts left). Try again or send "cancel".');
-    }
-
     private static function exitAdmin(string $phone): void
     {
         self::save($phone, 'idle', []);
-        self::say($phone, 'Admin mode locked. 🔒');
+        self::say($phone, 'Staff mode closed. 🔒 Send "admin" anytime to reopen your dashboard.');
     }
 
     // -------------------------------------------------------------------- menu
@@ -135,7 +108,8 @@ final class WhatsAppAdmin
 
     private static function sendMenu(string $phone, array $data): void
     {
-        WhatsAppApi::list($phone, '🛠 *Admin panel* — what do you need?', 'Admin menu', [
+        $isSuper = ($data['admin_role'] ?? '') === 'super_admin';
+        $rows = [
             ['id' => 'adm_dash', 'title' => 'Dashboard', 'description' => 'Today\'s numbers at a glance'],
             ['id' => 'adm_customers', 'title' => 'Find customer', 'description' => 'Search by name, email or phone'],
             ['id' => 'adm_invoices', 'title' => 'Invoices', 'description' => 'Recent & unpaid invoices'],
@@ -144,8 +118,13 @@ final class WhatsAppAdmin
             ['id' => 'adm_payments', 'title' => 'Payments', 'description' => 'Recent payments received'],
             ['id' => 'adm_abuse', 'title' => 'Trust & Safety', 'description' => 'Abuse flags & violations'],
             ['id' => 'adm_accounts', 'title' => 'Server accounts', 'description' => 'WHM account status'],
-            ['id' => 'adm_exit', 'title' => 'Exit admin mode', 'description' => 'Back to client mode'],
-        ]);
+        ];
+        if ($isSuper) {
+            $rows[] = ['id' => 'adm_audit', 'title' => 'Staff activity', 'description' => 'Recent audit log — Super Admin'];
+        }
+        $rows[] = ['id' => 'adm_exit', 'title' => 'Exit staff mode', 'description' => 'Back to client mode'];
+        $title = $isSuper ? '🛠 *Super Admin dashboard*' : '🛠 *Admin dashboard*';
+        WhatsAppApi::list($phone, $title . ' — what do you need?', 'Staff menu', $rows);
     }
 
     private static function handleChoice(string $phone, array $data, string $text): void
@@ -160,6 +139,7 @@ final class WhatsAppAdmin
             'adm_payments' => 'payments', 'payments' => 'payments',
             'adm_abuse' => 'abuse', 'abuse' => 'abuse', 'flags' => 'abuse', 'trust & safety' => 'abuse',
             'adm_accounts' => 'accounts', 'accounts' => 'accounts', 'server accounts' => 'accounts',
+            'adm_audit' => 'audit', 'audit' => 'audit', 'staff activity' => 'audit',
             'adm_exit' => 'exit', 'exit' => 'exit',
             'adm_menu' => 'menu', 'menu' => 'menu',
         ];
@@ -180,6 +160,7 @@ final class WhatsAppAdmin
             'payments' => self::showPayments($phone),
             'abuse' => self::showAbuseFlags($phone),
             'accounts' => self::showServerAccounts($phone),
+            'audit' => self::showAuditActivity($phone, $data),
             'exit' => self::exitAdmin($phone),
             'menu' => self::sendMenu($phone, $data),
             default => self::sendMenu($phone, $data),
@@ -724,6 +705,33 @@ Severity: " . ucfirst($f['severity']) . " · Status: " . status_label($f['status
         self::save($phone, self::S_IDLE_ADMIN, $data);
         self::say($phone, '✅ Payment of ' . money($amount) . " recorded on invoice {$inv['number']}.\nStatus: " . status_label($inv['status']) . ' · Balance: ' . money(InvoiceService::balance($inv)) . "\n" . absolute_url('/billing/invoices/view/' . $invoiceId));
         self::showInvoice($phone, $data, $invoiceId);
+    }
+
+    // ---------------------------------------------------- super admin extras
+
+    /** Recent audit activity — Super Admin only. */
+    private static function showAuditActivity(string $phone, array $data): void
+    {
+        if (($data['admin_role'] ?? '') !== 'super_admin') {
+            self::say($phone, 'Staff activity is available to Super Admins only.');
+            self::sendMenu($phone, $data);
+            return;
+        }
+        $rows = db()->fetchAll(
+            'SELECT a.action, a.entity_type, a.entity_id, a.created_at, u.name AS user_name
+             FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 8'
+        );
+        if (!$rows) {
+            self::say($phone, 'No audit entries yet.');
+            return;
+        }
+        $body = "🧾 *Recent staff activity*\n";
+        foreach ($rows as $a) {
+            $who = $a['user_name'] ?: 'system';
+            $body .= '• ' . $a['action'] . ' — ' . $who . ' · ' . date_fmt($a['created_at'], 'd M H:i') . "\n";
+        }
+        $body .= "\nFull log: " . absolute_url('/audit');
+        self::say($phone, $body);
     }
 
     // ----------------------------------------------------------------- helpers

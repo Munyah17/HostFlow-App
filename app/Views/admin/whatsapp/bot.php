@@ -28,7 +28,7 @@
       <div><dt>Phone number ID</dt><dd><?= $phoneNumberId !== '' ? e($phoneNumberId) : '<span class="muted">not set</span>' ?></dd></div>
       <div><dt>Access token</dt><dd><?= $tokenSet ? badge('active', 'Saved') : badge('suspended', 'Missing') ?></dd></div>
       <div><dt>App secret</dt><dd><?= $appSecretSet ? badge('active', 'Saved') : badge('muted', 'Missing — signatures unverified') ?></dd></div>
-      <div><dt>Admin PIN</dt><dd><?= $pinSet ? badge('active', 'Set') : badge('suspended', 'Not set — admin mode off') ?></dd></div>
+      <div><dt>Staff on WhatsApp</dt><dd><?= $staffCount > 0 ? badge('active', $staffCount . ' number(s)') : badge('suspended', 'None — add staff phones') ?></dd></div>
     </dl>
   </div>
 
@@ -44,7 +44,7 @@
       <li>Customer messages your business number on WhatsApp.</li>
       <li>Meta posts the message to the callback URL above.</li>
       <li>The bot answers automatically — services, invoices, domains, support.</li>
-      <li>Staff type <b>admin</b> then their PIN to run operations from chat.</li>
+      <li>Staff type <b>admin</b> — their role is recognized from their phone number and they get the staff dashboard for their role instantly.</li>
     </ol>
   </div>
 </div>
@@ -57,7 +57,6 @@
     <label class="check"><input type="checkbox" name="whatsapp_bot_enabled" value="1" <?= $botEnabled ? 'checked' : '' ?>> Enable the chatbot (auto-replies to inbound WhatsApp messages)</label>
     <div class="field"><label>WhatsApp business number (display)<input type="text" name="whatsapp_business_number" value="<?= e($businessNumber) ?>" placeholder="+263771234567" maxlength="30"></label></div>
     <div class="field"><label>Webhook verify token<input type="text" name="whatsapp_verify_token" value="<?= e($verifyToken) ?>" placeholder="Any random string you choose" maxlength="120"></label><small>Must match what you enter in the Meta webhook configuration.</small></div>
-    <div class="field"><label>Admin PIN <small class="muted">(leave blank to keep current)</small><input type="password" name="whatsapp_admin_pin" autocomplete="new-password" minlength="4" placeholder="New PIN, min 4 characters"></label><small>Staff enter this in chat after typing <b>admin</b> to unlock admin mode. 5 wrong attempts locks the session.</small></div>
     <div class="form-actions"><button class="btn primary" type="submit">Save configuration</button></div>
   </form>
   <?php else: ?>
@@ -82,19 +81,14 @@
     </ul>
   </div>
   <div class="card">
-    <div class="card-head"><h3>What staff can do in admin mode</h3><?= $pinSet ? '' : '<span class="badge suspended">PIN not set</span>' ?></div>
+    <div class="card-head"><h3>What staff can do — role-based dashboards</h3><?= $staffCount > 0 ? '' : '<span class="badge suspended">No staff phones</span>' ?></div>
     <ul class="muted-list small">
-      <li>PIN-gated — staff phone numbers only, bcrypt-hashed PIN, 5-attempt lockout</li>
-      <li>Dashboard: customers, services, unpaid totals, collections</li>
-      <li>Find customers by name, email or phone</li>
-      <li>View invoices; create invoices; record manual payments</li>
-      <li>Suspend / unsuspend hosting services (synced to WHM)</li>
-      <li>View and reply to support tickets — customer gets notified</li>
-      <li>Review recent payments</li>
-      <li>Triage Trust &amp; Safety abuse flags — resolve, dismiss, review</li>
-      <li>Live WHM server account counts and suspended accounts</li>
+      <li><b>Access is the phone number itself</b> — the same roles as the web app. A staff number typing <b>admin</b> gets their dashboard instantly; there is no PIN to share or leak</li>
+      <li><b>Admin role:</b> dashboard stats, find customers, invoices (view/create), record manual payments, suspend/unsuspend services (synced to WHM), ticket replies, payments, Trust &amp; Safety triage, live WHM server accounts</li>
+      <li><b>Super Admin role:</b> everything above, plus the staff activity feed from the audit log</li>
+      <li>Staff access is re-verified on every message — disable or demote the account in Staff → Administrators and the chat session drops to client mode immediately</li>
     </ul>
-    <p class="small muted">Every admin action is audit-logged with the staff member's identity. Clients can never reach admin mode — it requires a registered staff phone number <i>and</i> the PIN.</p>
+    <p class="small muted">Every staff action is audit-logged with the staff member's identity. Clients can never reach the staff dashboard — their numbers simply are not staff numbers. Manage staff phone numbers under <a href="<?= url('/staff') ?>">Staff → Administrators</a>.</p>
   </div>
 </div>
 

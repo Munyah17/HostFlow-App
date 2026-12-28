@@ -64,7 +64,7 @@ final class WhatsAppController extends Controller
             'phoneNumberId' => (string) Settings::get('whatsapp_phone_number_id', ''),
             'tokenSet' => trim((string) Settings::get('whatsapp_access_token', '')) !== '',
             'appSecretSet' => trim((string) Settings::get('whatsapp_app_secret', '')) !== '',
-            'pinSet' => trim((string) Settings::get('whatsapp_admin_pin', '')) !== '',
+            'staffCount' => (int) db()->fetchColumn("SELECT COUNT(*) FROM users WHERE role IN ('super_admin','admin') AND status = 'active' AND phone IS NOT NULL AND phone <> ''"),
             'webhookUrl' => absolute_url('/webhooks/whatsapp'),
             'stats' => [
                 'sessions' => (int) db()->fetchColumn('SELECT COUNT(*) FROM whatsapp_sessions'),
@@ -84,15 +84,7 @@ final class WhatsAppController extends Controller
         if ($verify !== '') {
             Settings::set('whatsapp_verify_token', $verify);
         }
-        $pin = trim((string) Request::input('whatsapp_admin_pin', ''));
-        if ($pin !== '') {
-            if (mb_strlen($pin) < 4) {
-                flash('error', 'The admin PIN must be at least 4 characters.');
-                redirect('/whatsapp/bot');
-            }
-            Settings::set('whatsapp_admin_pin', password_hash($pin, PASSWORD_DEFAULT));
-        }
-        audit('settings.whatsapp_bot_updated', 'settings', null, ['bot_enabled' => Settings::bool('whatsapp_bot_enabled'), 'pin_changed' => $pin !== '']);
+        audit('settings.whatsapp_bot_updated', 'settings', null, ['bot_enabled' => Settings::bool('whatsapp_bot_enabled')]);
         flash('success', 'Chatbot configuration saved.');
         redirect('/whatsapp/bot');
     }
