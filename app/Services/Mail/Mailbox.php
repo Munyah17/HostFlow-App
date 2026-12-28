@@ -86,6 +86,18 @@ final class Mailbox
         }
     }
 
+    /** Short display label — strips the leading "INBOX." hierarchy prefix. */
+    public static function label(string $folder): string
+    {
+        if (str_starts_with($folder, 'INBOX')) {
+            $rest = substr($folder, 5);
+            if ($rest !== '' && !preg_match('/^[A-Za-z0-9]/', $rest)) {
+                return trim($rest, ".-/\\ \t");
+            }
+        }
+        return $folder;
+    }
+
     /** All mailboxes, decoded to UTF-8 names. */
     public function folders(): array
     {

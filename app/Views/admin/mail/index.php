@@ -20,7 +20,7 @@
   <aside class="mail-folders">
     <?php foreach ($folders as $f): ?>
       <a class="mail-folder<?= $f === $folder ? ' active' : '' ?>" href="<?= url('/mail', ['folder' => $f]) ?>">
-        <span class="mail-folder-name"><?= e($f) ?></span>
+        <span class="mail-folder-name"><?= e(\App\Services\Mail\Mailbox::label($f)) ?></span>
         <?php if (!empty($unread[$f])): ?><span class="badge"><?= (int) $unread[$f] ?></span><?php endif; ?>
       </a>
     <?php endforeach; ?>
@@ -30,7 +30,7 @@
   <div class="mail-main">
     <form class="filters flush" method="get" action="<?= url('/mail') ?>">
       <input type="hidden" name="folder" value="<?= e($folder) ?>">
-      <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search <?= e($folder) ?>…">
+      <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search <?= e(\App\Services\Mail\Mailbox::label($folder)) ?>…">
       <button class="btn ghost" type="submit">Search</button>
       <?php if ($q !== ''): ?><a class="btn ghost" href="<?= url('/mail', ['folder' => $folder]) ?>">Clear</a><?php endif; ?>
     </form>

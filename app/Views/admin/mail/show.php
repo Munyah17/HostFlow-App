@@ -1,7 +1,7 @@
 <?= view('components.heading', [
     'title' => $m ? $m['subject'] : 'Message',
     'subtitle' => $m ? $m['from'] . ' · ' . datetime_fmt($m['date']) : '',
-    'actions' => '<a class="btn ghost" href="' . e($back) . '">← Back to ' . e($folder) . '</a>'
+    'actions' => '<a class="btn ghost" href="' . e($back) . '">← Back to ' . e(\App\Services\Mail\Mailbox::label($folder)) . '</a>'
         . ($m ? ' <a class="btn primary" href="' . url('/mail/compose', ['to' => $m['from'], 'subject' => str_starts_with(strtolower($m['subject']), 're:') ? $m['subject'] : 'Re: ' . $m['subject'], 'folder' => $folder]) . '">Reply</a>' : ''),
 ], null) ?>
 
