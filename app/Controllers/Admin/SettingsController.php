@@ -16,6 +16,7 @@ final class SettingsController extends Controller
         'general' => ['label' => 'Business', 'fields' => [
             ['business_name', 'Business name', 'text', 'required|max:150'],
             ['business_email', 'Business email', 'email', 'required|email|max:190'],
+            ['admin_notification_email', 'Admin notification email (ticket & staff alerts — blank = business email)', 'email', 'email|max:190'],
             ['business_phone', 'Phone', 'text', 'max:60'],
             ['business_website', 'Website', 'url', 'url|max:190'],
             ['business_address', 'Address (shown on invoices)', 'textarea', 'max:500'],

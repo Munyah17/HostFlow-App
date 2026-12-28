@@ -90,10 +90,42 @@ final class NotificationService
     /** Alert the business (staff) email address. */
     public static function alertStaff(string $title, string $message, ?string $dedupeKey = null): void
     {
-        $to = (string) Settings::get('business_email');
-        if (filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        $to = self::staffEmail();
+        if ($to) {
             self::notifyEmail($to, 'staff_alert', ['alert_title' => $title, 'alert_message' => $message], $dedupeKey);
         }
+    }
+
+    /** Notify staff that a customer opened a support ticket. */
+    public static function notifyStaffNewTicket(array $ticket, array $customer, string $message): void
+    {
+        $to = self::staffEmail();
+        if (!$to) {
+            return;
+        }
+        self::notifyEmail($to, 'staff_new_ticket', [
+            'ticket_number' => (string) ($ticket['number'] ?? ''),
+            'ticket_subject' => (string) ($ticket['subject'] ?? ''),
+            'customer_name' => (string) ($customer['full_name'] ?? 'Customer'),
+            'customer_email' => (string) ($customer['email'] ?? ''),
+            'customer_phone' => (string) ($customer['phone'] ?? ''),
+            'category' => (string) ($ticket['category'] ?? ''),
+            'priority' => (string) ($ticket['priority'] ?? 'normal'),
+            'message' => $message,
+            'ticket_url' => absolute_url('/support/' . (int) ($ticket['id'] ?? 0)),
+        ], 'ticket-open-' . (int) ($ticket['id'] ?? 0));
+    }
+
+    /** Admin notification inbox: dedicated setting, falling back to the business email. */
+    public static function staffEmail(): ?string
+    {
+        foreach (['admin_notification_email', 'business_email'] as $key) {
+            $to = trim((string) Settings::get($key));
+            if (filter_var($to, FILTER_VALIDATE_EMAIL)) {
+                return $to;
+            }
+        }
+        return null;
     }
 
     public static function queue(string $channel, string $recipient, string $template, array $data, ?string $dedupeKey, ?int $customerId): ?int

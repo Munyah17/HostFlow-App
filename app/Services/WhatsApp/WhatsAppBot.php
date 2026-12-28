@@ -617,7 +617,6 @@ Pay here (sign in with your portal account):\n" . absolute_url('/client/invoices
         $subject = (string) ($data['subject'] ?? 'WhatsApp support request');
         $id = AdminSupport::createTicket((int) $customer['id'], null, $subject, 'General', 'normal', $message, null, 'client');
         $ticket = db()->fetch('SELECT * FROM support_tickets WHERE id = ?', [$id]);
-        NotificationService::alertStaff('New ticket ' . $ticket['number'] . ': ' . $ticket['subject'], $message);
         self::reset($phone);
         self::say($phone, "✅ Ticket {$ticket['number']} opened: \"{$ticket['subject']}\". Our team will reply here and by email. Track it on the portal: " . absolute_url('/client/support/' . $id));
         self::sendMenu($phone, $customer);
@@ -684,9 +683,8 @@ Pay here (sign in with your portal account):\n" . absolute_url('/client/invoices
     private static function handoffToHuman(string $phone, ?array $customer, string $text): void
     {
         if ($customer) {
-            $id = AdminSupport::createTicket((int) $customer['id'], null, 'WhatsApp: talk to a human', 'General', 'normal', 'Customer requested a human via WhatsApp. Last message: ' . mb_substr($text, 0, 500), null, 'client');
+            $id = AdminSupport::createTicket((int) $customer['id'], null, 'WhatsApp: talk to a human', 'General', 'normal', 'Customer requested a human via WhatsApp. Last message: ' . mb_substr($text, 0, 500) . ' Phone: ' . $phone, null, 'client');
             $ticket = db()->fetch('SELECT * FROM support_tickets WHERE id = ?', [$id]);
-            NotificationService::alertStaff('WhatsApp handoff — ticket ' . $ticket['number'], "Customer #{$customer['id']} ({$customer['full_name']}, {$phone}) asked to talk to a human.");
             self::reset($phone);
             self::say($phone, "Done — I've flagged this for our team (ticket {$ticket['number']}). A staff member will reply to you right here on WhatsApp. Anything else in the meantime?");
             self::sendMenu($phone, $customer);

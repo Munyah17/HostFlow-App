@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\Controller;
 use App\Core\Auth;
+use App\Core\Logger;
 use App\Core\Request;
 use App\Services\Notifications\NotificationService;
 
@@ -139,10 +140,10 @@ final class SupportController extends Controller
         redirect('/support/tickets/' . $id);
     }
 
-    /** Shared ticket creation used by admin and (later) the client portal. */
+    /** Shared ticket creation used by admin, the client portal and the WhatsApp bot. */
     public static function createTicket(int $customerId, ?int $serviceId, string $subject, string $category, string $priority, string $message, ?int $userId, string $openedBy): int
     {
-        return db()->transaction(function ($db) use ($customerId, $serviceId, $subject, $category, $priority, $message, $userId, $openedBy) {
+        $id = db()->transaction(function ($db) use ($customerId, $serviceId, $subject, $category, $priority, $message, $userId, $openedBy) {
             $id = $db->insert('support_tickets', [
                 'number' => 'TMP-' . bin2hex(random_bytes(6)),
                 'customer_id' => $customerId,
@@ -160,6 +161,18 @@ final class SupportController extends Controller
             $db->insert('support_messages', ['ticket_id' => $id, 'user_id' => $userId, 'message' => $message, 'is_internal' => 0, 'created_at' => now()]);
             return $id;
         });
+        if ($openedBy !== 'staff') {
+            try {
+                $ticket = db()->fetch('SELECT * FROM support_tickets WHERE id = ?', [$id]);
+                $customer = db()->fetch('SELECT * FROM customers WHERE id = ?', [$customerId]);
+                if ($ticket) {
+                    NotificationService::notifyStaffNewTicket($ticket, $customer ?: [], $message);
+                }
+            } catch (\Throwable $e) {
+                Logger::error('Staff ticket notification failed', ['ticket_id' => $id, 'error' => $e->getMessage()], 'notifications');
+            }
+        }
+        return $id;
     }
 
     private function ticket(int $id): array

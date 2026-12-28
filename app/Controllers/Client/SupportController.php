@@ -50,7 +50,6 @@ final class SupportController extends Controller
             'client'
         );
         $ticket = db()->fetch('SELECT * FROM support_tickets WHERE id = ?', [$id]);
-        NotificationService::alertStaff('New ticket ' . $ticket['number'] . ': ' . $ticket['subject'], $data['message']);
         audit('ticket.created', 'ticket', $id, ['via' => 'client_portal']);
         flash('success', 'Ticket ' . $ticket['number'] . ' opened. We will reply by email and here.');
         redirect('/client/support/' . $id);
