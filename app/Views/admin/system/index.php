@@ -5,7 +5,7 @@
 ], null) ?>
 
 <div class="stats three">
-  <div class="stat"><span>Current version</span><strong><?= e($version) ?></strong><small><?= $lastVersion ? 'Upgraded from ' . e($lastVersion) : 'Fresh install' ?></small></div>
+  <div class="stat"><span>Current version</span><strong><?= e($version) ?></strong><small><?= $upgradedFrom ? 'Upgraded from ' . e($upgradedFrom) : 'Fresh install' ?></small></div>
   <div class="stat"><span>Pending migrations</span><strong><?= count($pending) ?></strong><small><?= $pending ? 'Update needed' : 'Database up to date' ?></small></div>
   <div class="stat"><span>Backups</span><strong><?= count($backups) ?></strong><small>Kept in storage/backups</small></div>
 </div>

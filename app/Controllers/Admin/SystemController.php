@@ -12,12 +12,21 @@ final class SystemController extends Controller
 {
     public function index(): string
     {
+        $history = db()->fetchAll('SELECT * FROM update_history ORDER BY id DESC LIMIT 20');
+        $lastSuccess = null;
+        foreach ($history as $row) {
+            if ($row['status'] === 'success') {
+                $lastSuccess = $row;
+                break;
+            }
+        }
+
         return $this->view('admin.system.index', [
             'title' => 'System & updates',
             'version' => app_version(),
-            'lastVersion' => UpdateService::lastVersion(),
+            'upgradedFrom' => $lastSuccess['from_version'] ?? null,
             'pending' => UpdateService::pending(),
-            'history' => db()->fetchAll('SELECT * FROM update_history ORDER BY id DESC LIMIT 20'),
+            'history' => $history,
             'backups' => BackupService::list(),
             'php' => PHP_VERSION,
             'cronUrl' => absolute_url('/cron/run'),

@@ -31,9 +31,28 @@ jobs:
     steps:
       - name: Get code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Composer dependencies (production)
         run: composer install --no-dev --optimize-autoloader
+
+      - name: Generate deployment version
+        id: version
+        run: |
+          set -euo pipefail
+          base_version=$(tr -d '[:space:]' < VERSION)
+          if [[ ! "$base_version" =~ ^([0-9]+)[.]([0-9]+)[.]([0-9]+)$ ]]; then
+            echo "VERSION must use semantic major.minor.patch format; got '$base_version'"
+            exit 1
+          fi
+          version_commit=$(git log -1 --format=%H -- VERSION)
+          increment=$(git rev-list --count "${version_commit}..HEAD")
+          patch=$((${BASH_REMATCH[3]} + increment))
+          deployment_version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${patch}"
+          printf '%s\n' "$deployment_version" > VERSION
+          echo "version=$deployment_version" >> "$GITHUB_OUTPUT"
+          echo "Deployment version: $deployment_version (base $base_version, $increment commit(s) since the version bump)"
 
       - name: Build deployment archive
         run: |
@@ -79,15 +98,19 @@ jobs:
           echo "::add-mask::$nonce"
           echo "DEPLOY_NONCE=$nonce" >> "$GITHUB_ENV"
           printf '%s' "$nonce" > "$RUNNER_TEMP/deploy-auth"
+          remote_archive="storage/deploy-incoming-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz"
           lftp <<EOF
           set ftp:ssl-allow no
           set cmd:fail-exit yes
-          set net:timeout 45
-          set net:max-retries 4
+          set net:timeout 30
+          set net:max-retries 8
           set net:reconnect-interval-base 5
           set net:reconnect-interval-multiplier 1.5
           open -u $FTP_USER,$FTP_PASS ftp://$FTP_HOST
-          put $RUNNER_TEMP/hostflow-deploy.tar.gz -o storage/deploy-incoming.tar.gz
+          mkdir -fp storage app/Services public
+          put -c $RUNNER_TEMP/hostflow-deploy.tar.gz -o "$remote_archive"
+          rm -f storage/deploy-incoming.tar.gz || echo No previous release archive to replace
+          mv "$remote_archive" storage/deploy-incoming.tar.gz
           put $RUNNER_TEMP/deploy-auth -o storage/deploy-auth
           put app/Services/DeploymentService.php -o app/Services/DeploymentService.php
           put app/Services/UpdateService.php -o app/Services/UpdateService.php
@@ -97,7 +120,32 @@ jobs:
 
       - name: Extract release and run database migrations
         run: |
+          set -euo pipefail
+          response_file="$RUNNER_TEMP/deploy-response.json"
           curl -fsS -X POST "${{ secrets.APP_URL }}/deploy-hook.php" \
             -H "X-Deploy-Token: $DEPLOY_NONCE" \
             -H "Accept: application/json" \
-            --max-time 300
+            --max-time 300 \
+            -o "$response_file"
+          cat "$response_file"
+          echo
+          EXPECTED_VERSION=$(cat VERSION) python3 - "$response_file" <<'PY'
+          import json
+          import os
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              payload = json.load(handle)
+
+          expected = os.environ["EXPECTED_VERSION"]
+          problems = []
+          if payload.get("version") != expected:
+              problems.append(f"server reported version {payload.get('version')!r}, expected {expected!r}")
+          if not payload.get("deployment"):
+              problems.append("server did not confirm that the release archive was installed")
+
+          if problems:
+              print("Deployment verification failed: " + "; ".join(problems), file=sys.stderr)
+              sys.exit(1)
+          print(f"Deployment verification passed: HostFlow {expected} is live")
+          PY

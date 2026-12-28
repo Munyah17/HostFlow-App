@@ -3,6 +3,27 @@
 All notable changes to HostFlow are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.6.0] — 2026-12-28
+
+### Added
+- **App hosting** — new plan/service type with a Vercel + Supabase provider, an admin app-hosting console, client dashboard and client domain manager.
+- **Staff Mail** — send and receive mail through SMTP/IMAP with folder navigation, search, bulk read flags, message selection, pagination, connection pooling and sidebar caching.
+- **List Accounts console** — manage WHM accounts inside HostFlow, bulk-import existing accounts, assign owners and inspect or terminate accounts from a dense WHM-style grid.
+- **Trust & Safety** — abuse-flagging console with unified system event and audit visibility.
+- **WhatsApp operations** — dedicated chatbot control page, invoicing/payment/safety/WHM-status actions in admin mode, and phone-number based staff access roles.
+- **Staff ticket notifications** — staff are emailed when a customer opens a support ticket.
+- **Automatic deployment versioning** — deployments advance the patch version for commits after the most recent `VERSION` bump, so the System page keeps tracking releases between manual minor/major versions.
+
+### Changed
+- Landing site redesign with four-column pricing, mobile responsiveness, updated Node.js lineup and About page copy.
+- Modernised form controls application-wide; List Accounts and data tables use a sharper, denser grid presentation.
+- cPanel deployment now uploads one release archive and extracts it through a self-authenticating one-time-token deploy hook.
+
+### Fixed
+- Fresh-install failure in the Node.js lineup migration foreign-key ordering.
+- Inline scripts blocked by the Content Security Policy.
+- System page upgrade label now shows the version upgraded *from*, rather than repeating the current version.
+
 ## [1.5.0] — 2026-12-01
 
 ### Added
