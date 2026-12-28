@@ -29,7 +29,7 @@ final class ServerAccountController extends Controller
             }
         }
         $data = [
-            'title' => 'Server accounts',
+            'title' => 'List Accounts',
             'providers' => $providers,
             'provider' => $provider,
             'accounts' => [],
