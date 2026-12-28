@@ -138,6 +138,7 @@ return function (Router $r): void {
         $r->post('/support/tickets/{id}/update', [Admin\SupportController::class, 'update']);
 
         $r->get('/mail', [Admin\MailController::class, 'index']);
+        $r->post('/mail/flags', [Admin\MailController::class, 'flags']);
         $r->get('/mail/message', [Admin\MailController::class, 'show']);
         $r->get('/mail/compose', [Admin\MailController::class, 'compose']);
         $r->post('/mail/send', [Admin\MailController::class, 'send']);

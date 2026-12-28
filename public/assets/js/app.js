@@ -177,4 +177,29 @@
   // Show flash message as a toast too (for long pages).
   var flash = document.querySelector('[data-flash-toast]');
   if (flash) toast(flash.dataset.flashToast, flash.dataset.flashError === '1');
+
+  // Mail bulk-select: header checkbox toggles all, buttons need a selection.
+  var mailAll = document.getElementById('mail-check-all');
+  if (mailAll) {
+    var mailBoxes = function () { return document.querySelectorAll('.mail-check'); };
+    var mailCount = document.getElementById('mail-sel-count');
+    var mailBtns = document.querySelectorAll('#mail-bulk [data-needs-selection]');
+    var mailRefresh = function () {
+      var boxes = mailBoxes();
+      var n = 0;
+      boxes.forEach(function (b) { if (b.checked) n++; });
+      if (mailCount) mailCount.textContent = n ? n + ' selected' : '';
+      mailBtns.forEach(function (b) { b.disabled = n === 0; });
+      mailAll.checked = boxes.length > 0 && n === boxes.length;
+      mailAll.indeterminate = n > 0 && n < boxes.length;
+    };
+    mailAll.addEventListener('change', function () {
+      mailBoxes().forEach(function (b) { b.checked = mailAll.checked; });
+      mailRefresh();
+    });
+    document.addEventListener('change', function (e) {
+      if (e.target && e.target.classList && e.target.classList.contains('mail-check')) mailRefresh();
+    });
+    mailRefresh();
+  }
 })();

@@ -273,3 +273,8 @@ details.fold[open]>summary::after{transform:rotate(90deg)}
 .mail-text{margin:0;padding:16px;white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:13px;line-height:1.55}
 @media(max-width:760px){.mail-wrap{flex-direction:column}.mail-folders{flex:none;width:auto;border-right:0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;padding:6px}.mail-folder{border-left:0;border-radius:8px;padding:6px 10px}}
 .mail-message{padding:0}
+.mail-toolbar{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12px}
+.mail-toolbar .spacer{flex:1}
+.mail-toolbar .btn[disabled]{opacity:.45;cursor:not-allowed}
+.mail-pager-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
+.mail-pager-row .pagination{margin:0}

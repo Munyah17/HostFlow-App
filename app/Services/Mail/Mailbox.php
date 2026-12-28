@@ -14,7 +14,7 @@ use App\Services\Settings;
  */
 final class Mailbox
 {
-    public const PER_PAGE = 25;
+    public const PER_PAGE = 50;
     public const MAX_ATTACHMENT_PUBLIC = 15 * 1024 * 1024;
 
     public static function isAvailable(): bool
@@ -276,6 +276,30 @@ final class Mailbox
                 'mime' => $this->mime($leaf),
                 'content' => (string) $content,
             ];
+        });
+    }
+
+    /** Set or clear the \\Seen flag on specific messages (sequence numbers). */
+    public function setSeen(string $folder, array $ids, bool $seen): int
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if (!$ids) {
+            return 0;
+        }
+        return self::with($folder, function ($conn) use ($ids, $seen) {
+            // \Seen is the only flag involved: set it for read, clear it for unread.
+            $ok = $seen
+                ? imap_setflag_full($conn, implode(',', $ids), '\\Seen')
+                : imap_clearflag_full($conn, implode(',', $ids), '\\Seen');
+            return $ok ? count($ids) : 0;
+        });
+    }
+
+    /** Mark every message in a folder as read. */
+    public function markAllSeen(string $folder): void
+    {
+        self::with($folder, function ($conn) {
+            imap_setflag_full($conn, '1:*', '\\Seen');
         });
     }
 

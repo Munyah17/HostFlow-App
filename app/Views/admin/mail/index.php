@@ -38,21 +38,55 @@
     <?php if (!$messages): ?>
       <div class="empty"><?= $q !== '' ? 'No messages match “' . e($q) . '”.' : 'This folder is empty.' ?></div>
     <?php else: ?>
-    <div class="table-scroll"><table>
-      <thead><tr><th style="width:24px"></th><th>From</th><th>Subject</th><th>Date</th><th>Size</th></tr></thead>
-      <tbody>
-      <?php foreach ($messages as $m): ?>
-        <tr class="<?= $m['seen'] ? '' : 'mail-unread' ?>">
-          <td><?php if (!$m['seen']): ?><span class="mail-dot" title="Unread"></span><?php endif; ?></td>
-          <td><a href="<?= url('/mail/message', ['folder' => $folder, 'id' => $m['id']]) ?>"><?= e(str_limit($m['from'], 32)) ?></a></td>
-          <td class="wrap"><a href="<?= url('/mail/message', ['folder' => $folder, 'id' => $m['id']]) ?>"><?= e(str_limit($m['subject'], 80)) ?></a></td>
-          <td><small class="muted" title="<?= e($m['date']) ?>"><?= e(date_fmt($m['date'])) ?></small></td>
-          <td><small class="muted"><?= $m['size'] >= 1048576 ? round($m['size'] / 1048576, 1) . ' MB' : max(1, (int) round($m['size'] / 1024)) . ' KB' ?></small></td>
-        </tr>
-      <?php endforeach; ?>
-      </tbody>
-    </table></div>
-    <?= view('components.pagination', ['p' => $p], null) ?>
+    <form method="post" action="<?= url('/mail/flags') ?>" id="mail-bulk">
+      <?= csrf_field() ?>
+      <input type="hidden" name="folder" value="<?= e($folder) ?>">
+      <div class="mail-toolbar">
+        <span class="muted" id="mail-sel-count"></span>
+        <span class="spacer"></span>
+        <button class="btn ghost small" type="submit" name="action" value="read" data-needs-selection disabled>Mark as read</button>
+        <button class="btn ghost small" type="submit" name="action" value="unread" data-needs-selection disabled>Mark as unread</button>
+      </div>
+      <div class="table-scroll"><table>
+        <thead><tr>
+          <th style="width:28px"><input type="checkbox" id="mail-check-all" aria-label="Select all"></th>
+          <th style="width:24px"></th><th>From</th><th>Subject</th><th>Date</th><th>Size</th>
+        </tr></thead>
+        <tbody>
+        <?php foreach ($messages as $m): ?>
+          <tr class="<?= $m['seen'] ? '' : 'mail-unread' ?>">
+            <td><input type="checkbox" class="mail-check" name="ids[]" value="<?= (int) $m['id'] ?>" aria-label="Select message"></td>
+            <td><?php if (!$m['seen']): ?><span class="mail-dot" title="Unread"></span><?php endif; ?></td>
+            <td><a href="<?= url('/mail/message', ['folder' => $folder, 'id' => $m['id']]) ?>"><?= e(str_limit($m['from'], 32)) ?></a></td>
+            <td class="wrap"><a href="<?= url('/mail/message', ['folder' => $folder, 'id' => $m['id']]) ?>"><?= e(str_limit($m['subject'], 80)) ?></a></td>
+            <td><small class="muted" title="<?= e($m['date']) ?>"><?= e(date_fmt($m['date'])) ?></small></td>
+            <td><small class="muted"><?= $m['size'] >= 1048576 ? round($m['size'] / 1048576, 1) . ' MB' : max(1, (int) round($m['size'] / 1024)) . ' KB' ?></small></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table></div>
+    </form>
+
+    <div class="mail-pager-row">
+      <form method="post" action="<?= url('/mail/flags') ?>" data-confirm="Mark every message in <?= e(\App\Services\Mail\Mailbox::label($folder)) ?> as read?">
+        <?= csrf_field() ?>
+        <input type="hidden" name="folder" value="<?= e($folder) ?>">
+        <input type="hidden" name="action" value="read_all">
+        <button class="btn ghost small" type="submit">Mark all as read</button>
+      </form>
+      <?php
+      $mq = ['folder' => $folder];
+      if ($q !== '') { $mq['q'] = $q; }
+      $plink = fn (int $n): string => url('/mail', $mq + ['page' => $n]);
+      ?>
+      <?php if ($p['pages'] > 1): ?>
+      <nav class="pagination">
+        <?php if ($p['page'] > 1): ?><a href="<?= e($plink(1)) ?>">« First</a><a href="<?= e($plink($p['page'] - 1)) ?>">‹ Prev</a><?php endif; ?>
+        <span class="muted plain">Page <?= (int) $p['page'] ?> of <?= (int) $p['pages'] ?></span>
+        <?php if ($p['page'] < $p['pages']): ?><a href="<?= e($plink($p['page'] + 1)) ?>">Next ›</a><a href="<?= e($plink($p['pages'])) ?>">Last »</a><?php endif; ?>
+      </nav>
+      <?php endif; ?>
+    </div>
     <?php endif; ?>
   </div>
 </div>

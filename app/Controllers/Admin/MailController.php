@@ -39,13 +39,45 @@ final class MailController extends Controller
                 $res = $mb->list($folder, $page, $q !== '' ? $q : null);
                 $data['messages'] = $res['messages'];
                 $data['total'] = $res['total'];
-                $data['p'] = paginate($res['total']);
+                $data['p'] = paginate($res['total'], Mailbox::PER_PAGE);
                 $data['p']['page'] = $res['page'];
             } catch (\Throwable $e) {
                 $data['error'] = $e->getMessage();
             }
         }
         return $this->view('admin.mail.index', $data);
+    }
+
+    /** Bulk flag actions: mark selected read/unread, or mark the whole folder read. */
+    public function flags(): never
+    {
+        $folder = trim((string) Request::input('folder', 'INBOX'));
+        if ($folder === '') {
+            $folder = 'INBOX';
+        }
+        $action = (string) Request::input('action', '');
+        try {
+            $mb = new Mailbox();
+            if ($action === 'read_all') {
+                $mb->markAllSeen($folder);
+                audit('mail.marked_all_read', 'system', null, ['folder' => $folder]);
+                flash('success', 'All messages in ' . Mailbox::label($folder) . ' marked as read.');
+            } elseif (in_array($action, ['read', 'unread'], true)) {
+                $ids = array_values(array_filter(array_map('intval', (array) ($_POST['ids'] ?? []))));
+                if (!$ids) {
+                    flash('error', 'Select at least one message first.');
+                } else {
+                    $count = $mb->setSeen($folder, $ids, $action === 'read');
+                    audit('mail.flags', 'system', null, ['folder' => $folder, 'action' => $action, 'count' => $count]);
+                    flash('success', $count . ' message' . ($count === 1 ? '' : 's') . ' marked as ' . ($action === 'read' ? 'read' : 'unread') . '.');
+                }
+            } else {
+                flash('error', 'Unknown mail action.');
+            }
+        } catch (\Throwable $e) {
+            flash('error', 'Mailbox error: ' . $e->getMessage());
+        }
+        redirect('/mail', ['folder' => $folder]);
     }
 
     public function show(): string
