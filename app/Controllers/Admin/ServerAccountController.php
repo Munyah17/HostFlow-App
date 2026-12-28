@@ -38,6 +38,9 @@ final class ServerAccountController extends Controller
             'packages' => [],
             'packagesError' => null,
             'linked' => [],
+            'assignments' => [],
+            'customers' => [],
+            'stats' => ['total' => 0, 'active' => 0, 'suspended' => 0],
             'error' => null,
             'q' => trim((string) Request::query('q', '')),
             'filter' => (string) Request::query('f', 'all'),
@@ -58,6 +61,11 @@ final class ServerAccountController extends Controller
                 $data['error'] = $r->message;
             } else {
                 $accounts = $r->data;
+                $data['stats'] = [
+                    'total' => count($accounts),
+                    'active' => count(array_filter($accounts, fn ($a) => empty($a['suspended']))),
+                    'suspended' => count(array_filter($accounts, fn ($a) => !empty($a['suspended']))),
+                ];
                 // Search + suspended filter.
                 $q = mb_strtolower($data['q']);
                 if ($q !== '') {
@@ -106,10 +114,29 @@ final class ServerAccountController extends Controller
             } catch (\Throwable $e) {
                 $data['packagesError'] = $e->getMessage();
             }
-            // Which accounts are already managed in HostFlow.
-            foreach (db()->fetchAll('SELECT id, domain, status, provider_username FROM services WHERE provider_id = ? AND provider_username IS NOT NULL', [$providerId]) as $s) {
+            // Which accounts are already managed in HostFlow (service → customer).
+            foreach (db()->fetchAll(
+                'SELECT s.id, s.domain, s.status, s.provider_username, s.customer_id,
+                        c.full_name, c.business_name, c.email AS customer_email
+                 FROM services s JOIN customers c ON c.id = s.customer_id
+                 WHERE s.provider_id = ? AND s.provider_username IS NOT NULL',
+                [$providerId]
+            ) as $s) {
                 $data['linked'][strtolower((string) $s['provider_username'])] = $s;
             }
+            // Manual account → customer assignments for unmanaged accounts.
+            foreach (db()->fetchAll(
+                'SELECT a.username, a.customer_id, c.full_name, c.business_name, c.email AS customer_email
+                 FROM server_account_assignments a JOIN customers c ON c.id = a.customer_id
+                 WHERE a.provider_id = ?',
+                [$providerId]
+            ) as $a) {
+                $data['assignments'][strtolower((string) $a['username'])] = $a;
+            }
+            // Customer list for the assign dropdown.
+            $data['customers'] = db()->fetchAll(
+                "SELECT id, full_name, business_name, email FROM customers WHERE status = 'active' ORDER BY business_name IS NULL, business_name, full_name LIMIT 500"
+            );
         } catch (\Throwable $e) {
             $data['error'] = $e->getMessage();
         }
@@ -150,6 +177,35 @@ final class ServerAccountController extends Controller
             $this->failBack($id, "Type the username '{$username}' to confirm termination.");
         }
         $this->action($id, $username, fn ($p) => $p->terminateAccount($username), 'terminated');
+    }
+
+    /** Assign (or clear) the HostFlow customer that owns a server account. */
+    public function assign(int $id, string $username): never
+    {
+        $customerId = (int) Request::input('customer_id', 0);
+        try {
+            $this->findOrFail('hosting_providers', $id);
+            $username = trim($username);
+            if ($customerId > 0) {
+                $customer = $this->findOrFail('customers', $customerId);
+                $name = (string) ($customer['business_name'] ?: $customer['full_name']);
+                db()->query(
+                    'INSERT INTO server_account_assignments (provider_id, username, customer_id, assigned_by, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, NOW(), NOW())
+                     ON DUPLICATE KEY UPDATE customer_id = VALUES(customer_id), assigned_by = VALUES(assigned_by), updated_at = NOW()',
+                    [$id, $username, $customerId, \App\Core\Auth::id()]
+                );
+                audit('account.assigned', 'provider', $id, ['username' => $username, 'customer_id' => $customerId]);
+                flash('success', "'{$username}' assigned to {$name}.");
+            } else {
+                db()->query('DELETE FROM server_account_assignments WHERE provider_id = ? AND username = ?', [$id, $username]);
+                audit('account.unassigned', 'provider', $id, ['username' => $username]);
+                flash('success', "'{$username}' is no longer assigned to a customer.");
+            }
+        } catch (\Throwable $e) {
+            flash('error', $e->getMessage());
+        }
+        $this->backToAccounts($id);
     }
 
     public function login(int $id, string $username): never

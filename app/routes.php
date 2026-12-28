@@ -87,6 +87,7 @@ return function (Router $r): void {
         $r->post('/accounts/{id}/{username}/login', [Admin\ServerAccountController::class, 'login']);
         $r->post('/accounts/{id}/{username}/reset-password', [Admin\ServerAccountController::class, 'resetPassword']);
         $r->post('/accounts/{id}/{username}/force-password', [Admin\ServerAccountController::class, 'forcePassword']);
+        $r->post('/accounts/{id}/{username}/assign', [Admin\ServerAccountController::class, 'assign']);
         $r->get('/domains/create', [Admin\DomainController::class, 'create']);
         $r->post('/domains', [Admin\DomainController::class, 'store']);
         $r->get('/domains/view/{id}', [Admin\DomainController::class, 'show']);
