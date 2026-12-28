@@ -65,25 +65,28 @@ final class Mailbox
         return '{' . self::host() . ':' . self::port() . self::flags() . '}' . $name;
     }
 
+    /** IMAP connections are pooled per mailbox for the request — cPanel mail
+     *  servers rate-limit logins, so we must not reconnect per operation. */
+    private static array $conns = [];
+
     private static function open(string $folder, int $flags = 0)
     {
+        $key = $folder . '|' . $flags;
+        if (isset(self::$conns[$key])) {
+            return self::$conns[$key];
+        }
         $conn = @imap_open(self::path($folder), self::user(), self::pass(), $flags, 1, ['DISABLE_AUTHENTICATOR']);
         if ($conn === false) {
             $errors = implode('; ', imap_errors() ?: []);
             imap_errors(); // reset
             throw new \RuntimeException('IMAP connection failed: ' . ($errors !== '' ? $errors : 'cannot open mailbox ' . $folder));
         }
-        return $conn;
+        return self::$conns[$key] = $conn;
     }
 
     private static function with(string $folder, callable $fn, int $flags = 0): mixed
     {
-        $conn = self::open($folder, $flags);
-        try {
-            return $fn($conn);
-        } finally {
-            imap_close($conn);
-        }
+        return $fn(self::open($folder, $flags));
     }
 
     /** Short display label — strips the leading "INBOX." hierarchy prefix. */

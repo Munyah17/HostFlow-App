@@ -13,7 +13,11 @@
 <?php elseif ($error !== null): ?>
   <div class="card"><div class="empty">
     Could not connect to the mailbox:<br><strong><?= e($error) ?></strong><br>
-    <small class="muted">Check the IMAP host, port and credentials under <a href="<?= url('/settings/email') ?>">Settings → Email</a>.</small>
+    <?php if (stripos($error, 'too many login') !== false): ?>
+      <small class="muted">The mail server is rate-limiting logins — wait about a minute and refresh.</small>
+    <?php else: ?>
+      <small class="muted">Check the IMAP host, port and credentials under <a href="<?= url('/settings/email') ?>">Settings → Email</a>.</small>
+    <?php endif; ?>
   </div></div>
 <?php else: ?>
 <div class="card mail-wrap">

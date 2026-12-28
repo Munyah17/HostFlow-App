@@ -34,8 +34,17 @@ final class MailController extends Controller
         if ($data['configured']) {
             try {
                 $mb = new Mailbox();
-                $data['folders'] = $mb->folders();
-                $data['unread'] = $mb->unreadCounts($data['folders']);
+                // Sidebar (folders + unread) is cached briefly — the mail server
+                // rate-limits IMAP logins, so don't reconnect on every page view.
+                $cache = $_SESSION['mail_sidebar'] ?? null;
+                if (is_array($cache) && time() - (int) ($cache['ts'] ?? 0) < 60) {
+                    $data['folders'] = $cache['folders'];
+                    $data['unread'] = $cache['unread'];
+                } else {
+                    $data['folders'] = $mb->folders();
+                    $data['unread'] = $mb->unreadCounts($data['folders']);
+                    $_SESSION['mail_sidebar'] = ['ts' => time(), 'folders' => $data['folders'], 'unread' => $data['unread']];
+                }
                 $res = $mb->list($folder, $page, $q !== '' ? $q : null);
                 $data['messages'] = $res['messages'];
                 $data['total'] = $res['total'];
