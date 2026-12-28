@@ -292,3 +292,16 @@ details.fold[open]>summary::after{transform:rotate(90deg)}
 .more-actions .menu .inline-form select{padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-size:12px;background:#fff}
 .more-actions .menu .btn{width:100%;justify-content:flex-start}
 .more-actions .menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+
+/* System health and unified audit log */
+.filter-date{display:flex;flex-direction:column;gap:4px;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.filter-date input{min-width:178px}
+.audit-filters select{max-width:170px}
+.audit-table td{vertical-align:top}
+.audit-details{min-width:240px}
+.log-detail summary{cursor:pointer;list-style:none}
+.log-detail summary::-webkit-details-marker{display:none}
+.log-detail summary small{color:var(--blue)}
+.log-detail pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f6f9ff;border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0 0;font-size:11px;max-height:260px;overflow:auto}
+.activity-summary .badge{margin-right:6px}
+@media(max-width:760px){.filter-date,.filter-date input{width:100%}.audit-filters select{width:100%;max-width:none}}

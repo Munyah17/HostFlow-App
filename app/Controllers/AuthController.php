@@ -36,6 +36,9 @@ final class AuthController extends Controller
         }
         [$user, $error] = Auth::attempt($email, $password);
         if (!$user) {
+            \App\Services\SystemEventLogger::record('auth', 'auth.login_failed', 'warning', [
+                'details' => ['email' => $email, 'reason' => $error],
+            ]);
             Session::withInput(['email' => $email]);
             flash('error', $error);
             redirect('/login');

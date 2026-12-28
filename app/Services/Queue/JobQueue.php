@@ -73,13 +73,19 @@ final class JobQueue
 
     public static function complete(int $id): void
     {
+        $job = db()->fetch('SELECT type FROM jobs WHERE id = ?', [$id]);
         db()->update('jobs', ['status' => 'completed', 'locked_at' => null, 'locked_by' => null, 'last_error' => null, 'updated_at' => now()], 'id = :id', ['id' => $id]);
+        \App\Services\SystemEventLogger::record('queue', 'queue.job_completed', 'success', [
+            'entity_type' => 'job',
+            'entity_id' => $id,
+            'details' => ['type' => $job['type'] ?? null],
+        ]);
     }
 
     /** Mark failed; re-queue with backoff if attempts remain. */
     public static function fail(int $id, string $error): void
     {
-        $job = db()->fetch('SELECT attempts, max_attempts FROM jobs WHERE id = ?', [$id]);
+        $job = db()->fetch('SELECT type, attempts, max_attempts FROM jobs WHERE id = ?', [$id]);
         if (!$job) {
             return;
         }
@@ -105,6 +111,11 @@ final class JobQueue
             ], 'id = :id', ['id' => $id]);
             Logger::error('Job permanently failed', ['id' => $id, 'error' => $error], 'queue');
         }
+        \App\Services\SystemEventLogger::record('queue', $attempts < $max ? 'queue.job_retry_scheduled' : 'queue.job_failed', $attempts < $max ? 'warning' : 'failed', [
+            'entity_type' => 'job',
+            'entity_id' => $id,
+            'details' => ['type' => $job['type'] ?? null, 'attempt' => $attempts, 'max_attempts' => $max, 'error' => $error],
+        ]);
     }
 
     /** Re-queue a failed job (admin "retry" action). */

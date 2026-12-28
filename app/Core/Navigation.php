@@ -39,6 +39,7 @@ final class Navigation
             ['label' => 'Expenses', 'url' => '/expenses', 'icon' => 'expenses', 'section' => 'Billing', 'roles' => [self::S, self::A], 'order' => 95],
             ['label' => 'Reports', 'url' => '/reports', 'icon' => 'reports', 'section' => 'Billing', 'roles' => [self::S, self::A], 'order' => 100],
             // Staff — System
+            ['label' => 'System Health', 'url' => '/system-health', 'icon' => 'health', 'section' => 'System', 'roles' => [self::S], 'order' => 79],
             ['label' => 'Automation', 'url' => '/automation', 'icon' => 'automation', 'section' => 'System', 'roles' => [self::S, self::A], 'order' => 80],
             ['label' => 'Backups', 'url' => '/backups', 'icon' => 'backup', 'section' => 'System', 'roles' => [self::S], 'order' => 85],
             ['label' => 'Job Queue', 'url' => '/queue', 'icon' => 'queue', 'section' => 'System', 'roles' => [self::S], 'order' => 86],

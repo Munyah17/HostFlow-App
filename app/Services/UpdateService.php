@@ -50,7 +50,8 @@ final class UpdateService
         $backupFile = null;
         $hasTables = (int) db()->fetchColumn("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'settings'") > 0;
         if ($backup && $hasTables) {
-            $backupFile = BackupService::create('pre-migrate');
+            $backupId = BackupService::create('pre-migrate');
+            $backupFile = db()->fetchColumn('SELECT file_path FROM backups WHERE id = ?', [$backupId]) ?: null;
         }
         try {
             $applied = $migrator->migrate(self::migrationsDir());

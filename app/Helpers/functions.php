@@ -197,7 +197,7 @@ function badge(?string $status, ?string $label = null): string
     $class = match ($status) {
         'active', 'paid', 'completed', 'resolved', 'success', 'enabled', 'in_sync', 'sent' => 'active',
         'suspended', 'overdue', 'failed', 'provisioning_failed', 'terminated', 'disabled', 'mismatch', 'missing', 'error', 'urgent', 'high', 'critical' => 'suspended',
-        'pending', 'pending_payment', 'provisioning', 'cancellation_pending', 'queued', 'installed', 'running', 'skipped', 'completed_with_errors', 'unknown' => 'pending',
+        'pending', 'pending_payment', 'provisioning', 'cancellation_pending', 'queued', 'installed', 'running', 'skipped', 'completed_with_errors', 'unknown', 'warning' => 'pending',
         'open', 'info', 'normal' => 'open',
         default => 'muted',
     };
@@ -222,19 +222,7 @@ function is_active_path(string $prefix): bool
 
 function audit(string $action, ?string $entityType = null, ?int $entityId = null, array|string|null $details = null): void
 {
-    try {
-        db()->insert('audit_logs', [
-            'user_id' => Auth::id(),
-            'action' => $action,
-            'entity_type' => $entityType,
-            'entity_id' => $entityId,
-            'details' => is_array($details) ? json_encode($details, JSON_UNESCAPED_SLASHES) : $details,
-            'ip' => PHP_SAPI === 'cli' ? 'cli' : Request::ip(),
-            'created_at' => now(),
-        ]);
-    } catch (\Throwable $e) {
-        \App\Core\Logger::error('Audit log failed: ' . $e->getMessage());
-    }
+    \App\Services\SystemEventLogger::audit($action, $entityType, $entityId, $details);
 }
 
 function view(string $template, array $data = [], ?string $layout = 'layouts.app'): string
@@ -286,6 +274,7 @@ function icon(string $name): string
         'expenses' => '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
         'reports' => '<path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/>',
         'automation' => '<path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3"/><path d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M18 3.5V8h-4.5M6 20.5V16h4.5"/>',
+        'health' => '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
         'integrations' => '<path d="M9.5 14.5a3.8 3.8 0 0 0 5.4.4l3-3a3.8 3.8 0 0 0-5.4-5.4l-1.4 1.4"/><path d="M14.5 9.5a3.8 3.8 0 0 0-5.4-.4l-3 3a3.8 3.8 0 0 0 5.4 5.4l1.4-1.4"/>',
         'staff' => '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7"/>',
         'audit' => '<path d="M8.5 6h12M8.5 12h12M8.5 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',

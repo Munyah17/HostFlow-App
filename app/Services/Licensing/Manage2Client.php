@@ -311,6 +311,7 @@ final class Manage2Client
     /** @return array{status:int, body:string, error:?string} */
     private function curlRequest(string $url, array $headers, int $timeout, ?string $body = null): array
     {
+        $startedAt = microtime(true);
         $ch = curl_init($url);
         $opts = [
             CURLOPT_RETURNTRANSFER => true,
@@ -332,6 +333,7 @@ final class Manage2Client
         $error = $raw === false ? curl_error($ch) : null;
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         curl_close($ch);
+        \App\Services\SystemEventLogger::api('manage2', $body === null ? 'GET' : 'POST', $url, $status, $error, $startedAt);
         return ['status' => $status, 'body' => (string) $raw, 'error' => $error];
     }
 }

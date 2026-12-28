@@ -201,6 +201,7 @@ final class StripeGateway implements PaymentGatewayInterface
 
     private function request(string $url, string $method, array $fields, string $key): array
     {
+        $startedAt = microtime(true);
         $ch = curl_init($url);
         $opts = [
             CURLOPT_RETURNTRANSFER => true,
@@ -221,6 +222,7 @@ final class StripeGateway implements PaymentGatewayInterface
         $error = $body === false ? curl_error($ch) : null;
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         curl_close($ch);
+        \App\Services\SystemEventLogger::api('stripe', $method, $url, $status, $error, $startedAt);
         return ['status' => $status, 'body' => (string) $body, 'error' => $error];
     }
 }

@@ -189,6 +189,8 @@ return function (Router $r): void {
 
     // Super Admin only
     $r->group(['middleware' => ['super', 'host:admin']], function (Router $r) {
+        $r->get('/system-health', [Admin\SystemHealthController::class, 'index']);
+
         $r->get('/integrations', [Admin\IntegrationController::class, 'index']);
         $r->get('/integrations/providers/create', [Admin\IntegrationController::class, 'create']);
         $r->post('/integrations/providers', [Admin\IntegrationController::class, 'store']);

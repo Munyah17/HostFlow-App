@@ -190,6 +190,7 @@ final class PaynowGateway implements PaymentGatewayInterface
 
     private function post(string $url, array $fields): array
     {
+        $startedAt = microtime(true);
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
@@ -206,6 +207,7 @@ final class PaynowGateway implements PaymentGatewayInterface
         $error = $body === false ? curl_error($ch) : null;
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         curl_close($ch);
+        \App\Services\SystemEventLogger::api('paynow', 'POST', $url, $status, $error, $startedAt);
         return ['status' => $status, 'body' => (string) $body, 'error' => $error];
     }
 }

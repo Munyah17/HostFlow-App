@@ -185,6 +185,7 @@ final class NivacityRegistrar implements DomainRegistrarInterface
         if ($this->apiSecret() !== '') {
             $headers[] = 'X-API-Secret: ' . $this->apiSecret();
         }
+        $startedAt = microtime(true);
         $ch = curl_init($url);
         $opts = [
             CURLOPT_RETURNTRANSFER => true,
@@ -209,6 +210,7 @@ final class NivacityRegistrar implements DomainRegistrarInterface
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $error = $body === false ? curl_error($ch) : null;
         curl_close($ch);
+        \App\Services\SystemEventLogger::api('nivacity', $method, $url, $status, $error, $startedAt);
 
         if ($error) {
             return ProviderResult::fail('Could not reach Nivacity API: ' . $error, transient: true);

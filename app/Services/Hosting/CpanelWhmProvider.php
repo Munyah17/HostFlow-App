@@ -700,6 +700,7 @@ final class CpanelWhmProvider implements HostingProviderInterface
 
     private function curlRequest(string $url, array $headers, int $timeout): array
     {
+        $startedAt = microtime(true);
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
@@ -716,6 +717,7 @@ final class CpanelWhmProvider implements HostingProviderInterface
         $error = $body === false ? curl_error($ch) : null;
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         curl_close($ch);
+        \App\Services\SystemEventLogger::api('whm', 'GET', $url, $status, $error, $startedAt);
         return ['status' => $status, 'body' => (string) $body, 'error' => $error];
     }
 

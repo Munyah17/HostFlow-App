@@ -10,6 +10,7 @@ final class AiHttp
     /** POST JSON, return decoded body. Throws on HTTP/transport errors. */
     public static function postJson(string $url, array $headers, array $payload, int $timeout = 60): array
     {
+        $startedAt = microtime(true);
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
@@ -23,6 +24,7 @@ final class AiHttp
         $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $error = curl_error($ch);
         curl_close($ch);
+        \App\Services\SystemEventLogger::api('ai', 'POST', $url, $code, $response === false ? $error : null, $startedAt);
         if ($response === false) {
             throw new \RuntimeException('AI API unreachable: ' . $error);
         }
@@ -40,6 +42,7 @@ final class AiHttp
     /** GET JSON with auth headers. */
     public static function getJson(string $url, array $headers, int $timeout = 20): array
     {
+        $startedAt = microtime(true);
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
@@ -51,6 +54,7 @@ final class AiHttp
         $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $error = curl_error($ch);
         curl_close($ch);
+        \App\Services\SystemEventLogger::api('ai', 'GET', $url, $code, $response === false ? $error : null, $startedAt);
         if ($response === false) {
             throw new \RuntimeException('AI API unreachable: ' . $error);
         }

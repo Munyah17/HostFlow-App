@@ -477,6 +477,7 @@ final class VercelSupabaseProvider implements HostingProviderInterface
     /** @return array{status:int, json:mixed, error:?string} */
     public function curlJson(string $url, string $method, array $headers, ?string $body): array
     {
+        $startedAt = microtime(true);
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
@@ -492,6 +493,8 @@ final class VercelSupabaseProvider implements HostingProviderInterface
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $error = curl_error($ch) ?: null;
         curl_close($ch);
+        $provider = str_contains($url, 'supabase') ? 'supabase' : 'vercel';
+        \App\Services\SystemEventLogger::api($provider, $method, $url, $status, $error, $startedAt);
         $json = $raw === false ? null : json_decode((string) $raw, true);
         if ($json === null && $raw !== false && $raw !== '') {
             $json = ['_raw' => mb_substr((string) $raw, 0, 500)];

@@ -38,8 +38,15 @@ final class Session
 
         $idle = 60 * 60 * 4;
         if (isset($_SESSION['_last']) && time() - $_SESSION['_last'] > $idle) {
+            $expiredUserId = isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null;
+            $expiredSessionHash = session_id() !== '' ? substr(hash('sha256', session_id()), 0, 32) : null;
             $_SESSION = [];
             session_regenerate_id(true);
+            \App\Services\SystemEventLogger::record('auth', 'auth.session_timeout', 'warning', [
+                'user_id' => $expiredUserId,
+                'session_hash' => $expiredSessionHash,
+                'details' => ['reason' => 'idle timeout'],
+            ]);
             $_SESSION['_flash']['warning'] = 'Your session timed out due to inactivity. Please sign in again.';
         }
         $_SESSION['_last'] = time();

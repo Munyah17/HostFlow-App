@@ -103,6 +103,7 @@ final class S3Client
         $signature = hash_hmac('sha256', $stringToSign, $kSigning);
         $authorization = "AWS4-HMAC-SHA256 Credential={$this->keyId}/{$scope}, SignedHeaders={$signedHeadersStr}, Signature={$signature}";
 
+        $startedAt = microtime(true);
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_CUSTOMREQUEST => $method,
@@ -122,6 +123,7 @@ final class S3Client
         $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $error = curl_error($ch);
         curl_close($ch);
+        \App\Services\SystemEventLogger::api('s3', $method, $url, $code, $response === false ? $error : null, $startedAt);
         if ($code >= 300 || $response === false) {
             throw new \RuntimeException("S3 {$method} failed (HTTP {$code}): " . mb_substr((string) $response . ' ' . $error, 0, 500));
         }

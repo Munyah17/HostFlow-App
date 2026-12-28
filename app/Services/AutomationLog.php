@@ -21,6 +21,11 @@ final class AutomationLog
                 'message' => $message !== null ? mb_substr($message, 0, 1000) : null,
                 'created_at' => now(),
             ]);
+            SystemEventLogger::record('automation', $task . '.' . $action, $status === 'skipped' ? 'info' : $status, [
+                'entity_type' => $entityType,
+                'entity_id' => $entityId,
+                'details' => ['run_id' => self::$runId, 'message' => $message],
+            ]);
         } catch (\Throwable $e) {
             \App\Core\Logger::error('Automation log failed: ' . $e->getMessage(), [], 'automation');
         }

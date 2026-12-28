@@ -94,6 +94,7 @@ final class WhatsAppChannel implements NotificationChannelInterface
             'text' => ['body' => $text, 'preview_url' => false],
         ];
 
+        $startedAt = microtime(true);
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
@@ -110,6 +111,7 @@ final class WhatsAppChannel implements NotificationChannelInterface
         $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $error = curl_error($ch);
         curl_close($ch);
+        \App\Services\SystemEventLogger::api('whatsapp', 'POST', $url, $code, $response === false ? $error : null, $startedAt);
 
         if ($response === false || $code >= 300) {
             $detail = is_string($response) ? mb_substr($response, 0, 500) : $error;

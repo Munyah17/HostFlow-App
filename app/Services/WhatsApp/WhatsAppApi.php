@@ -144,6 +144,7 @@ final class WhatsAppApi
         $token = (string) Settings::get('whatsapp_access_token');
         $url = self::API_BASE . '/' . rawurlencode($phoneNumberId) . '/messages';
 
+        $startedAt = microtime(true);
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
@@ -155,7 +156,9 @@ final class WhatsAppApi
         ]);
         $response = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $error = $response === false ? curl_error($ch) : null;
         curl_close($ch);
+        \App\Services\SystemEventLogger::api('whatsapp', 'POST', $url, $code, $error, $startedAt);
 
         $waId = null;
         if (is_string($response)) {

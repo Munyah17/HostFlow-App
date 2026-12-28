@@ -50,6 +50,7 @@ final class AutomationService
         $self = new self();
         $runId = db()->insert('cron_runs', ['started_at' => now(), 'status' => 'running']);
         AutomationLog::$runId = $runId;
+        SystemEventLogger::record('automation', 'cron.started', 'info', ['entity_type' => 'cron_run', 'entity_id' => $runId]);
         try {
             foreach (array_keys(self::TASKS) as $task) {
                 if ($only && !in_array($task, $only, true)) {
@@ -64,6 +65,12 @@ final class AutomationService
             Logger::error('Cron run failed: ' . $e->getMessage(), [], 'automation');
         } finally {
             db()->update('cron_runs', ['finished_at' => now(), 'status' => $status ?? 'failed', 'summary' => json_encode($self->summary)], 'id = :id', ['id' => $runId]);
+            $finalStatus = $status ?? 'failed';
+            SystemEventLogger::record('automation', 'cron.' . $finalStatus, $finalStatus === 'completed' ? 'success' : ($finalStatus === 'completed_with_errors' ? 'warning' : 'failed'), [
+                'entity_type' => 'cron_run',
+                'entity_id' => $runId,
+                'details' => $self->summary,
+            ]);
             AutomationLog::$runId = null;
             flock($lock, LOCK_UN);
             fclose($lock);

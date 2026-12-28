@@ -16,8 +16,14 @@ final class App
     public static function handleHttp(): void
     {
         self::securityHeaders();
+        $startedAt = microtime(true);
         try {
             Session::start();
+            $requestMethod = Request::method();
+            $requestPath = Request::path();
+            register_shutdown_function(static function () use ($requestMethod, $requestPath, $startedAt): void {
+                \App\Services\SystemEventLogger::request($requestMethod, $requestPath, $startedAt);
+            });
             $path = Request::path();
             $installing = $path === '/install' || str_starts_with($path, '/install/');
             if (!hostflow_installed() && !$installing && !str_starts_with($path, '/assets/')) {
@@ -34,6 +40,12 @@ final class App
             self::renderError($e->status, $e->getMessage());
         } catch (\Throwable $e) {
             Logger::error($e->getMessage(), ['file' => $e->getFile(), 'line' => $e->getLine(), 'path' => $_SERVER['REQUEST_URI'] ?? '', 'trace' => substr($e->getTraceAsString(), 0, 3000)]);
+            \App\Services\SystemEventLogger::record('error', 'app.uncaught_exception', 'failed', [
+                'method' => Request::method(),
+                'path' => Request::path(),
+                'status_code' => 500,
+                'details' => ['message' => $e->getMessage(), 'file' => basename($e->getFile()), 'line' => $e->getLine()],
+            ]);
             $msg = config('debug') ? get_class($e) . ': ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')' : 'An unexpected error occurred. The error has been logged.';
             self::renderError(500, $msg);
         }
