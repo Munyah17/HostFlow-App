@@ -25,8 +25,8 @@
 
   --ink: #0f172a;
   --white: #ffffff;
-  --radius: 14px;
-  --radius-sm: 10px;
+  --radius: 0;
+  --radius-sm: 0;
   --shadow-sm: 0 1px 4px rgba(15, 23, 42, .05);
   --shadow-md: 0 6px 20px rgba(15, 23, 42, .08);
   --shadow-lg: 0 18px 44px rgba(13, 42, 110, .14);
@@ -155,7 +155,7 @@ input, select, textarea {
 input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="hidden"]):not([type="range"]):not([type="file"]):not([type="image"]):not([type="color"]),
 select, textarea {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 0;
   background: #fff;
   padding: 9px 12px;
   min-height: 40px;
@@ -525,7 +525,7 @@ legend { color: var(--blue-800); }
 [data-theme="dark"] .site-cta { background: linear-gradient(135deg, var(--blue-900), var(--blue-800)); }
 
 /* ---------- Boxed data tables (List Accounts etc.) ---------- */
-.table-scroll.boxed{border:1px solid #b6bfce;border-radius:8px;background:#fff;box-shadow:var(--shadow-sm);max-height:74vh;overflow:auto}
+.table-scroll.boxed{border:1px solid #b6bfce;border-radius:0;background:#fff;box-shadow:var(--shadow-sm);max-height:74vh;overflow:auto}
 .table-scroll.boxed table.data{border-collapse:separate;border-spacing:0;font-size:13px;background:#fff}
 .table-scroll.boxed table.data td{font-weight:500;padding-top:0;padding-bottom:0;height:34px;vertical-align:middle;white-space:nowrap}
 .table-scroll.boxed table.data thead th{position:sticky;top:0;z-index:3;background:#334155;color:#fff;border-bottom:1px solid #334155;border-right:1px solid #475569;white-space:nowrap;font-size:11px;padding-top:0;padding-bottom:0;height:32px;vertical-align:middle}
@@ -547,3 +547,12 @@ legend { color: var(--blue-800); }
 [data-theme="dark"] .table-scroll.boxed table.data{background:rgba(148,163,184,.06)}
 [data-theme="dark"] .table-scroll.boxed table.data thead th{border-bottom-color:#64748b;border-right-color:#475569}
 [data-theme="dark"] .table-scroll.boxed table.data tbody td{border-bottom-color:#475569;border-right-color:#475569}
+
+/* ---------- Sharp corners: no rounding on UI surfaces ---------- */
+.nav a,.role,.btn,.btn.small,.toast,.hamburger,.alert,.msg,.modal-box,.auth-card,
+.form-grid input,.form-grid select,.form-grid textarea,
+.field input:not([type=checkbox]):not([type=radio]),.field select,.field textarea,
+.filters input,.filters select,.inline-edit-form,.inline-form select,.inline-form input,
+.row-form .compact-select,.compact-select,.acct-reason,
+.more-actions .menu,.more-actions .menu a,.more-actions .menu button,.more-actions .menu .btn,.more-actions .menu .inline-form select,
+.code-block,.pagination a,.pagination span,.mail-attachment,.mail-folder,.steps-row .num{border-radius:0}
