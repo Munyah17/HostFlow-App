@@ -32,7 +32,7 @@ $ownerOf = function (array $a) use ($linked, $assignments) {
 };
 ?>
 <?= view('components.heading', [
-    'title' => 'Server accounts',
+    'title' => 'List Accounts',
     'subtitle' => $provider ? 'cPanel accounts on ' . $provider['hostname'] . ' · managed through WHM API' : 'No cPanel provider configured',
     'actions' => $provider ? '<a class="btn ghost" href="' . url('/integrations/providers/' . $provider['id'] . '/accounts') . '">Link & import</a>' : '',
 ], null) ?>
@@ -83,7 +83,7 @@ $ownerOf = function (array $a) use ($linked, $assignments) {
   <?php if (!$accounts): ?>
     <div class="empty"><?= $q || $filter !== 'all' ? 'No accounts match.' : 'No accounts on this server.' ?></div>
   <?php else: ?>
-  <div class="table-scroll"><table class="compact">
+  <div class="table-scroll boxed"><table class="data compact">
     <thead><tr>
       <th><?= $sortLink('domain', 'Domain') ?></th>
       <th><?= $sortLink('username', 'Username') ?></th>
@@ -129,14 +129,14 @@ $ownerOf = function (array $a) use ($linked, $assignments) {
         <td class="text-right">
           <div class="acct-actions">
             <form method="post" action="<?= e($act($u, 'login')) ?>" class="inline"><?= csrf_field() ?><button class="btn small" type="submit" title="Open a cPanel session for this account">cPanel &#8599;</button></form>
-            <?php if (!empty($a['suspended'])): ?>
-              <form method="post" action="<?= e($act($u, 'unsuspend')) ?>" class="inline"><?= csrf_field() ?><button class="btn small" type="submit">Unsuspend</button></form>
-            <?php else: ?>
-              <form method="post" action="<?= e($act($u, 'suspend')) ?>" class="inline row-form" data-confirm="Suspend '{$u}'? Their sites go offline."><?= csrf_field() ?><input type="text" name="reason" placeholder="Reason" class="acct-reason"><button class="btn small" type="submit">Suspend</button></form>
-            <?php endif; ?>
             <details class="more-actions">
               <summary class="btn ghost small">Actions &#9662;</summary>
-              <div class="menu">
+              <div class="menu wide">
+                <?php if (!empty($a['suspended'])): ?>
+                <form method="post" action="<?= e($act($u, 'unsuspend')) ?>" class="inline-form"><?= csrf_field() ?><button type="submit">Unsuspend account</button></form>
+                <?php else: ?>
+                <form method="post" action="<?= e($act($u, 'suspend')) ?>" class="inline-form" data-confirm="Suspend '{$u}'? Their sites go offline."><?= csrf_field() ?><input type="text" name="reason" placeholder="Suspension reason (optional)"><button type="submit" class="danger">Suspend account</button></form>
+                <?php endif; ?>
                 <?php if ($packages): ?>
                 <form method="post" action="<?= e($act($u, 'package')) ?>" class="inline-form">
                   <?= csrf_field() ?>
