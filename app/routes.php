@@ -160,6 +160,9 @@ return function (Router $r): void {
         $r->get('/mail/attachment', [Admin\MailController::class, 'attachment']);
 
         $r->get('/whatsapp', [Admin\WhatsAppController::class, 'index']);
+        $r->get('/whatsapp/bot', [Admin\WhatsAppController::class, 'bot']);
+        $r->post('/whatsapp/bot/config', [Admin\WhatsAppController::class, 'saveBotConfig'], ['super']);
+        $r->post('/whatsapp/bot/reset-sessions', [Admin\WhatsAppController::class, 'resetSessions'], ['super']);
         $r->get('/whatsapp/{phone}', [Admin\WhatsAppController::class, 'show']);
         $r->post('/whatsapp/{phone}/reply', [Admin\WhatsAppController::class, 'reply']);
 
