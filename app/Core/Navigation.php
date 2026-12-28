@@ -23,6 +23,7 @@ final class Navigation
             ['label' => 'Support', 'url' => '/support', 'icon' => 'support', 'section' => 'Manage', 'roles' => [self::S, self::A], 'order' => 90],
             ['label' => 'Mail', 'url' => '/mail', 'icon' => 'email', 'section' => 'Manage', 'roles' => [self::S, self::A], 'order' => 91],
             ['label' => 'WhatsApp', 'url' => '/whatsapp', 'icon' => 'support', 'section' => 'Manage', 'roles' => [self::S, self::A], 'order' => 92],
+            ['label' => 'Trust & Safety', 'url' => '/trust-safety', 'icon' => 'shield', 'section' => 'Manage', 'roles' => [self::S, self::A], 'order' => 93],
             // Staff — Services
             ['label' => 'Web Hosting', 'url' => '/hosting', 'icon' => 'hosting', 'section' => 'Services', 'roles' => [self::S, self::A], 'order' => 30, 'exclude' => ['/hosting/plans']],
             ['label' => 'Node.js Hosting', 'url' => '/nodejs', 'icon' => 'hosting', 'section' => 'Services', 'roles' => [self::S, self::A], 'order' => 35],

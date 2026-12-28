@@ -56,6 +56,28 @@ $actions = '<a class="btn ghost" href="' . url('/customers/edit/' . $customer['i
     </div>
   </div>
 
+  <div class="card">
+    <div class="card-head"><h3>Trust &amp; Safety flags</h3><a class="btn small ghost" href="<?= url('/trust-safety', ['customer_id' => $customer['id']]) ?>">+ Flag abuse</a></div>
+    <?php if (empty($abuseFlags)): ?>
+      <div class="empty">No abuse flags on record for this customer.</div>
+    <?php else: ?>
+      <div class="table-scroll"><table class="compact">
+        <thead><tr><th>Type</th><th>Severity</th><th>Title</th><th>Status</th><th>Reported</th></tr></thead>
+        <tbody>
+        <?php foreach ($abuseFlags as $fl): ?>
+          <tr>
+            <td><?= e(\App\Controllers\Admin\AbuseController::TYPES[$fl['flag_type']] ?? ucfirst(str_replace('_', ' ', (string) $fl['flag_type']))) ?></td>
+            <td><?= badge(in_array($fl['severity'], ['critical', 'high'], true) ? 'overdue' : ($fl['severity'] === 'medium' ? 'pending' : 'muted'), ucfirst((string) $fl['severity'])) ?></td>
+            <td class="wrap"><b><?= e($fl['title']) ?></b><?php if ($fl['service_domain']): ?> <small class="muted">· <?= e($fl['service_domain']) ?></small><?php endif; ?><?php if ($fl['resolution_note']): ?><br><small class="muted">Resolution: <?= e(str_limit($fl['resolution_note'], 100)) ?></small><?php endif; ?></td>
+            <td><?= badge($fl['status'] === 'under_review' ? 'provisioning' : $fl['status']) ?></td>
+            <td><small class="muted"><?= e(date_fmt($fl['created_at'])) ?></small></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table></div>
+    <?php endif; ?>
+  </div>
+
 <?php elseif ($tab === 'services'): ?>
   <div class="card">
     <div class="card-head"><h3>Hosting services</h3><a class="btn small ghost" href="<?= url('/hosting/create', ['customer_id' => $customer['id']]) ?>">+ Add service</a></div>

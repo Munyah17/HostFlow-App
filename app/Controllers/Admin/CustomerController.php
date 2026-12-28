@@ -105,6 +105,7 @@ final class CustomerController extends Controller
             'payments' => db()->fetchAll('SELECT p.*, i.number FROM payments p JOIN invoices i ON i.id = p.invoice_id WHERE p.customer_id = ? ORDER BY p.created_at DESC LIMIT 100', [$id]),
             'tickets' => db()->fetchAll('SELECT * FROM support_tickets WHERE customer_id = ? ORDER BY updated_at DESC LIMIT 50', [$id]),
             'notes' => db()->fetchAll('SELECT n.*, u.name AS author FROM customer_notes n LEFT JOIN users u ON u.id = n.user_id WHERE n.customer_id = ? ORDER BY n.created_at DESC LIMIT 100', [$id]),
+            'abuseFlags' => db()->fetchAll('SELECT f.*, s.domain AS service_domain FROM abuse_flags f LEFT JOIN services s ON s.id = f.service_id WHERE f.customer_id = ? ORDER BY f.created_at DESC LIMIT 50', [$id]),
             'activity' => db()->fetchAll(
                 "SELECT a.*, u.name AS user_name FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id
                  WHERE (a.entity_type = 'customer' AND a.entity_id = ?)
