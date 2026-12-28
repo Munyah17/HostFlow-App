@@ -1,5 +1,7 @@
 <?php
+$unmanaged = count(array_filter($accounts, fn ($a) => !isset($linked[strtolower((string) $a['username'])])));
 $actions = '<form method="post" action="' . url('/integrations/providers/' . $provider['id'] . '/sync') . '" class="inline" data-confirm="Compare all HostFlow services with the accounts on this server?" data-confirm-style="primary">' . csrf_field() . '<button class="btn primary">Sync now</button></form>'
+    . ($unmanaged && $plans ? '<form method="post" action="' . url('/integrations/providers/' . $provider['id'] . '/import-all') . '" class="inline" data-confirm="Import all ' . $unmanaged . ' unmanaged account(s)? Customers are matched by email (stubs created when missing) and plans by WHM package name." data-confirm-style="primary">' . csrf_field() . '<button class="btn">Import all (' . $unmanaged . ')</button></form>' : '')
     . '<a class="btn ghost" href="' . url('/integrations') . '">All servers</a>';
 ?>
 <?= view('components.heading', [

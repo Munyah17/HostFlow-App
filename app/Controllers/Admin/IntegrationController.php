@@ -225,6 +225,116 @@ final class IntegrationController extends Controller
         redirect('/integrations/providers/' . $id . '/accounts');
     }
 
+    /**
+     * Bulk-import every unmanaged account on the server: match the WHM package
+     * to a HostFlow plan (provider_package) and the contact email to a customer
+     * (creating a stub customer when none exists), then link each account.
+     */
+    public function importAll(int $id): never
+    {
+        $provider = $this->findOrFail('hosting_providers', $id);
+        set_time_limit(300);
+        try {
+            $r = ProviderRegistry::make($provider)->listAccounts();
+            if (!$r->success) {
+                throw new \InvalidArgumentException($r->message);
+            }
+            $accounts = $r->data;
+            $linked = [];
+            foreach (db()->fetchAll('SELECT provider_username FROM services WHERE provider_id = ? AND provider_username IS NOT NULL', [$id]) as $row) {
+                $linked[strtolower((string) $row['provider_username'])] = true;
+            }
+            $plans = [];
+            foreach (db()->fetchAll("SELECT * FROM hosting_plans WHERE provider_id = ? AND status IN ('active','hidden')", [$id]) as $pl) {
+                if (trim((string) ($pl['provider_package'] ?? '')) !== '') {
+                    $plans[strtolower((string) $pl['provider_package'])][] = $pl;
+                }
+            }
+            $customersByEmail = [];
+            foreach (db()->fetchAll('SELECT id, email FROM customers') as $c) {
+                $customersByEmail[strtolower((string) $c['email'])] = (int) $c['id'];
+            }
+
+            $imported = [];
+            $skipped = [];
+            foreach ($accounts as $acct) {
+                $username = (string) ($acct['username'] ?? '');
+                if ($username === '' || isset($linked[strtolower($username)])) {
+                    continue;
+                }
+                $domain = strtolower((string) ($acct['domain'] ?? ''));
+                $pkg = strtolower((string) ($acct['package'] ?? ''));
+                if ($domain === '') {
+                    $skipped[] = "{$username}: no domain on the account";
+                    continue;
+                }
+                if (empty($plans[$pkg])) {
+                    $skipped[] = "{$username}: no plan mapped to WHM package '" . ($acct['package'] ?? '') . "'";
+                    continue;
+                }
+                $plan = $plans[$pkg][0];
+                if (db()->fetchColumn("SELECT COUNT(*) FROM services WHERE domain = ? AND type = ? AND status NOT IN ('terminated','cancelled')", [$domain, $plan['type']])) {
+                    $skipped[] = "{$username}: a {$plan['type']} service for {$domain} already exists";
+                    continue;
+                }
+                $email = strtolower(trim((string) ($acct['email'] ?? '')));
+                if ($email === '') {
+                    $email = $username . '@' . $domain;
+                }
+                $customerId = $customersByEmail[$email] ?? null;
+                if (!$customerId) {
+                    try {
+                        $customerId = db()->insert('customers', [
+                            'full_name' => $domain,
+                            'email' => $email,
+                            'country' => 'Zimbabwe',
+                            'status' => 'active',
+                            'notes' => 'Auto-created by WHM account import.',
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                        $customersByEmail[$email] = $customerId;
+                    } catch (\Throwable $e) {
+                        $skipped[] = "{$username}: could not create customer ({$e->getMessage()})";
+                        continue;
+                    }
+                }
+                try {
+                    $price = \App\Services\BillingCycle::planPrice($plan, $plan['default_cycle']) ?? 0.0;
+                    $serviceId = db()->insert('services', [
+                        'customer_id' => $customerId,
+                        'plan_id' => (int) $plan['id'],
+                        'type' => $plan['type'],
+                        'domain' => $domain,
+                        'provider_id' => $id,
+                        'billing_cycle' => $plan['default_cycle'],
+                        'price' => $price,
+                        'status' => 'provisioning',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                    $lr = ProvisioningService::linkAccount($serviceId, $id, $username);
+                    if (!$lr['success']) {
+                        throw new \InvalidArgumentException($lr['message']);
+                    }
+                    $imported[] = "{$username} → {$domain}";
+                    $linked[strtolower($username)] = true;
+                } catch (\Throwable $e) {
+                    $skipped[] = "{$username}: {$e->getMessage()}";
+                }
+            }
+            audit('provider.bulk_imported', 'provider', $id, ['imported' => count($imported), 'skipped' => count($skipped)]);
+            $msg = count($imported) . ' account(s) imported' . (count($skipped) ? ', ' . count($skipped) . ' skipped' : '') . '.';
+            if ($skipped) {
+                $msg .= ' Skipped — ' . implode('; ', array_slice($skipped, 0, 5)) . (count($skipped) > 5 ? '…' : '');
+            }
+            flash(count($imported) ? 'success' : 'error', $msg);
+        } catch (\Throwable $e) {
+            flash('error', 'Import failed: ' . $e->getMessage());
+        }
+        redirect('/integrations/providers/' . $id . '/accounts');
+    }
+
     /** cPanel/WHM needs host+port+user+token; the app provider needs a credentials JSON instead. */
     private function rulesFor(string $type): array
     {

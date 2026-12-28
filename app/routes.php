@@ -184,6 +184,7 @@ return function (Router $r): void {
         $r->get('/integrations/providers/{id}/capabilities', [Admin\IntegrationController::class, 'capabilities']);
         $r->post('/integrations/providers/{id}/sync', [Admin\IntegrationController::class, 'sync']);
         $r->post('/integrations/providers/{id}/import', [Admin\IntegrationController::class, 'import']);
+        $r->post('/integrations/providers/{id}/import-all', [Admin\IntegrationController::class, 'importAll']);
         $r->get('/integrations/licenses', [Admin\Manage2Controller::class, 'index']);
         $r->post('/integrations/licenses/test', [Admin\Manage2Controller::class, 'test']);
         $r->post('/integrations/licenses/lookup', [Admin\Manage2Controller::class, 'lookup']);
