@@ -28,7 +28,7 @@
   </aside>
 
   <div class="mail-main">
-    <form class="filters flush" method="get" action="<?= url('/mail') ?>">
+    <form class="filters" method="get" action="<?= url('/mail') ?>">
       <input type="hidden" name="folder" value="<?= e($folder) ?>">
       <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search <?= e(\App\Services\Mail\Mailbox::label($folder)) ?>…">
       <button class="btn ghost" type="submit">Search</button>
