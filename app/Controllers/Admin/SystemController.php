@@ -22,6 +22,7 @@ final class SystemController extends Controller
             'php' => PHP_VERSION,
             'cronUrl' => absolute_url('/cron/run'),
             'cronToken' => (string) \App\Core\Env::get('CRON_WEB_TOKEN', ''),
+            'deployHookConfigured' => strlen((string) \App\Core\Env::get('DEPLOY_HOOK_TOKEN', '')) >= 24,
         ]);
     }
 

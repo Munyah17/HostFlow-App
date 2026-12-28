@@ -1,25 +1,33 @@
-﻿# Deploy HostFlow to cPanel automatically on every push to main.
-# Works like "git push -> Vercel": commit locally, push to GitHub, files deploy to cPanel,
-# then the deploy hook runs pending database migrations automatically.
+# Deploy HostFlow to cPanel automatically on every push to main.
+# The workflow uploads one compressed release archive, then the authenticated
+# deploy hook extracts it on the server and runs pending database migrations.
 #
-# ONE-TIME SETUP (GitHub.com -> repo -> Settings -> Secrets and variables -> Actions -> New repository secret):
-#   FTP_SERVER        e.g. ftp.globalspaceweb.co.zw  (or your domain / cPanel FTP host)
+# ONE-TIME SETUP (GitHub.com -> repo -> Settings -> Secrets and variables -> Actions):
+#   FTP_SERVER        e.g. ftp.globalspaceweb.co.zw (or your domain / cPanel FTP host)
 #   FTP_USERNAME      e.g. hostflow@globalspaceweb.co.zw or your cPanel user
 #   FTP_PASSWORD      the FTP or cPanel password
-#   APP_URL           https://your-domain.co.zw  (the public app URL)
-#   DEPLOY_HOOK_TOKEN a long random string (also set as DEPLOY_HOOK_TOKEN in the server .env)
+#   APP_URL           https://your-domain.co.zw (the public app URL)
+#   DEPLOY_HOOK_TOKEN optional legacy fallback; each run also uploads a one-time deploy token
 #
 # In cPanel create an FTP account pointed at the app's install directory
 # (the folder that contains app/, public/, config/, etc.) so files land in the right place.
 name: Deploy to cPanel
+
 on:
   push:
     branches: [main]
-  workflow_dispatch: {}   # lets you click "Run workflow" manually too
+  workflow_dispatch: {}
+
+# A newer push supersedes older deployments instead of letting several slow
+# FTP uploads compete with each other.
+concurrency:
+  group: cpanel-deploy
+  cancel-in-progress: true
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Get code
         uses: actions/checkout@v4
@@ -27,53 +35,69 @@ jobs:
       - name: Composer dependencies (production)
         run: composer install --no-dev --optimize-autoloader
 
+      - name: Build deployment archive
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/hostflow-deploy.tar.gz"
+          find . -mindepth 1 -maxdepth 1 -printf '%P\0' |
+            tar --null --dereference --format=ustar \
+              --exclude='.git' \
+              --exclude='.env' \
+              --exclude='.env.example' \
+              --exclude='.github' \
+              --exclude='.devin' \
+              --exclude='.devtools' \
+              --exclude='.agents' \
+              --exclude='.claude' \
+              --exclude='.codeium' \
+              --exclude='.playwright-mcp' \
+              --exclude='.phpunit.cache' \
+              --exclude='tests' \
+              --exclude='docs' \
+              --exclude='storage' \
+              --exclude='index.html' \
+              --exclude='node_modules' \
+              --exclude='_*.js' \
+              --files-from=- -czf "$archive"
+          test -s "$archive"
+          ls -lh "$archive"
+
       - name: Install lftp
         run: sudo apt-get update && sudo apt-get install -y lftp
 
-      - name: Deploy to cPanel over FTP
-        # lftp holds one control connection, auto-reconnects, and retries failed
-        # transfers — SamKirkland/FTP-Deploy-Action dies permanently on the first
-        # passive-mode data-connection timeout, which this host does often.
+      - name: Upload release and bootstrap deploy hook
+        # Sending one archive avoids the hundreds of fragile FTP data connections
+        # caused by mirroring individual files. The small bootstrap files let an
+        # older installed copy learn how to extract the archive before the hook runs.
         env:
           FTP_HOST: ${{ secrets.FTP_SERVER }}
           FTP_USER: ${{ secrets.FTP_USERNAME }}
           FTP_PASS: ${{ secrets.FTP_PASSWORD }}
         run: |
+          set -euo pipefail
+          nonce=$(openssl rand -hex 32)
+          echo "::add-mask::$nonce"
+          echo "DEPLOY_NONCE=$nonce" >> "$GITHUB_ENV"
+          printf '%s' "$nonce" > "$RUNNER_TEMP/deploy-auth"
           lftp <<EOF
           set ftp:ssl-allow no
-          set net:timeout 60
-          set net:max-retries 10
-          set net:reconnect-interval-base 10
+          set cmd:fail-exit yes
+          set net:timeout 45
+          set net:max-retries 4
+          set net:reconnect-interval-base 5
           set net:reconnect-interval-multiplier 1.5
           open -u $FTP_USER,$FTP_PASS ftp://$FTP_HOST
-          mirror -R --verbose=1 \
-            -x '(^|/)\.git($|/)' \
-            -x '(^|/)\.env($|/)' \
-            -x '(^|/)\.env\.example$' \
-            -x '(^|/)\.github($|/)' \
-            -x '(^|/)\.devin($|/)' \
-            -x '(^|/)\.devtools($|/)' \
-            -x '(^|/)\.agents($|/)' \
-            -x '(^|/)\.claude($|/)' \
-            -x '(^|/)\.codeium($|/)' \
-            -x '(^|/)\.playwright-mcp($|/)' \
-            -x '(^|/)\.phpunit\.cache($|/)' \
-            -x '(^|/)tests($|/)' \
-            -x '(^|/)docs($|/)' \
-            -x '(^|/)storage($|/)' \
-            -x '(^|/)index\.html$' \
-            -x '(^|/)node_modules($|/)' \
-            -x '(^|/)_.*\.js$' \
-            .
+          put $RUNNER_TEMP/hostflow-deploy.tar.gz -o storage/deploy-incoming.tar.gz
+          put $RUNNER_TEMP/deploy-auth -o storage/deploy-auth
+          put app/Services/DeploymentService.php -o app/Services/DeploymentService.php
+          put app/Services/UpdateService.php -o app/Services/UpdateService.php
+          put public/deploy-hook.php -o public/deploy-hook.php
           bye
           EOF
 
-      - name: Run database migrations (deploy hook)
-        # After files are live, ask the app to apply pending migrations (with an
-        # automatic backup first). Non-fatal: if it fails, the deploy still succeeded
-        # and migrations can be run manually in Settings â†’ System.
+      - name: Extract release and run database migrations
         run: |
-          curl -fsS -X POST "${{ secrets.APP_URL }}/deploy/hook" \
-            -H "X-Deploy-Token: ${{ secrets.DEPLOY_HOOK_TOKEN }}" \
+          curl -fsS -X POST "${{ secrets.APP_URL }}/deploy-hook.php" \
+            -H "X-Deploy-Token: $DEPLOY_NONCE" \
             -H "Accept: application/json" \
-            --max-time 300 || echo "::warning::Deploy hook failed â€” run migrations manually in Settings â†’ System"
+            --max-time 300

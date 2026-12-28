@@ -1,7 +1,7 @@
 <?= view('components.heading', [
     'title' => 'System & updates',
     'subtitle' => 'HostFlow v' . $version . ' · PHP ' . $php,
-    'actions' => '<a class="btn ghost" href="' . url('/settings') . '">Settings</a>',
+    'actions' => '<a class="btn ghost" href="' . url('/system-health') . '">System Health</a><a class="btn ghost" href="' . url('/settings') . '">Settings</a>',
 ], null) ?>
 
 <div class="stats three">
@@ -13,16 +13,16 @@
 <div class="columns">
   <div class="card">
     <div class="card-head"><h3>Database migrations</h3></div>
-    <?php if (!$pending): ?>
-      <div class="empty">The database is up to date.</div>
-    <?php else: ?>
-      <div class="events">
+    <div class="events">
+      <?php if (!$pending): ?>
+        <div><b>Database schema is in sync</b><small>No pending migrations. You can still run a sync check below.</small></div>
+      <?php else: ?>
         <?php foreach ($pending as $m): ?><div><b class="mono"><?= e($m) ?></b><small>Pending</small></div><?php endforeach; ?>
-      </div>
-      <div class="form-actions">
-        <form method="post" action="<?= url('/settings/system/migrate') ?>" data-confirm="Apply <?= count($pending) ?> pending migration(s)? A backup is created first." data-confirm-style="primary"><?= csrf_field() ?><button class="btn primary">Run migrations</button></form>
-      </div>
-    <?php endif; ?>
+      <?php endif; ?>
+    </div>
+    <div class="form-actions">
+      <form method="post" action="<?= url('/settings/system/migrate') ?>" data-confirm="<?= $pending ? 'Apply ' . count($pending) . ' pending migration(s)? A backup is created first.' : 'Check database sync now? A backup is created first if migrations are needed.' ?>" data-confirm-style="primary"><?= csrf_field() ?><button class="btn primary"><?= $pending ? 'Run migrations' : 'Sync database' ?></button></form>
+    </div>
 
     <h4>Update history</h4>
     <?php if (!$history): ?><div class="empty">No updates recorded.</div><?php else: ?>
@@ -35,6 +35,10 @@
       </tbody>
     </table></div>
     <?php endif; ?>
+
+    <h4>Deployment sync</h4>
+    <p class="small">GitHub Actions deploys pushed code as one release archive, then the deploy hook extracts it and runs database migrations automatically.</p>
+    <p class="small"><?= badge('success', 'Archive deployment enabled') ?> <span class="muted">One-time deploy tokens are uploaded with each release<?= $deployHookConfigured ? '; static fallback token is configured' : '' ?>. Manual sync: GitHub → Actions → Deploy to cPanel → Run workflow.</span></p>
   </div>
 
   <div class="card">

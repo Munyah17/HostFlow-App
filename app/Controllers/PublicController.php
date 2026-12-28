@@ -248,31 +248,13 @@ final class PublicController extends Controller
 
     /**
      * CI/CD deploy hook — called by GitHub Actions after files are deployed.
-     * Authenticated with X-Deploy-Token (DEPLOY_HOOK_TOKEN in .env). Runs pending
-     * database migrations (with an automatic backup first) and returns JSON.
+     * Accepts the configured DEPLOY_HOOK_TOKEN or the one-time token uploaded
+     * with the release archive. Extracts the release, runs pending migrations
+     * (with an automatic backup first) and returns JSON.
      */
     public function deployHook(): never
     {
-        $token = (string) \App\Core\Env::get('DEPLOY_HOOK_TOKEN', '');
-        $provided = (string) ($_SERVER['HTTP_X_DEPLOY_TOKEN'] ?? '');
-        if ($token === '' || strlen($token) < 24 || !hash_equals($token, $provided)) {
-            http_response_code(403);
-            json_response(['ok' => false, 'error' => 'Forbidden']);
-        }
-        if (Auth::throttleExceeded('deploy_hook', 20, 60)) {
-            http_response_code(429);
-            json_response(['ok' => false, 'error' => 'Too many requests']);
-        }
-        Auth::recordThrottle('deploy_hook');
-        try {
-            $result = UpdateService::migrate('deploy', backup: true);
-            Logger::info('Deploy hook completed', ['applied' => count($result['applied']), 'version' => app_version()], 'deploy');
-            json_response(['ok' => true, 'applied' => $result['applied'], 'version' => app_version()]);
-        } catch (\Throwable $e) {
-            Logger::error('Deploy hook migration failed: ' . $e->getMessage(), [], 'deploy');
-            http_response_code(500);
-            json_response(['ok' => false, 'error' => 'Migration failed — see server logs']);
-        }
+        \App\Services\DeploymentService::handleHook();
     }
 
     /** Optional web-triggered cron for hosts without CLI cron (requires CRON_WEB_TOKEN). */

@@ -36,48 +36,6 @@ final class UpdateService
     /** Run pending migrations. Returns ['applied' => [...], 'backup' => ?string]. Throws on failure (after recording it). */
     public static function migrate(string $triggeredBy = 'cli', bool $backup = true): array
     {
-        $migrator = new Migrator(db());
-        $migrator->ensureTable();
-        $pending = $migrator->pending(self::migrationsDir());
-        $from = self::lastVersion();
-        $to = app_version();
-        if (!$pending) {
-            if ($from !== $to) {
-                self::record($from, $to, [], null, 'success', 'Version updated (no database changes).', $triggeredBy);
-            }
-            return ['applied' => [], 'backup' => null];
-        }
-        $backupFile = null;
-        $hasTables = (int) db()->fetchColumn("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'settings'") > 0;
-        if ($backup && $hasTables) {
-            $backupId = BackupService::create('pre-migrate');
-            $backupFile = db()->fetchColumn('SELECT file_path FROM backups WHERE id = ?', [$backupId]) ?: null;
-        }
-        try {
-            $applied = $migrator->migrate(self::migrationsDir());
-        } catch (\Throwable $e) {
-            self::record($from, $to, [], $backupFile, 'failed', $e->getMessage(), $triggeredBy);
-            throw $e;
-        }
-        self::record($from, $to, $applied, $backupFile, 'success', count($applied) . ' migration(s) applied.', $triggeredBy);
-        return ['applied' => $applied, 'backup' => $backupFile];
-    }
-
-    private static function record(?string $from, string $to, array $migrations, ?string $backup, string $status, string $message, string $by): void
-    {
-        try {
-            db()->insert('update_history', [
-                'from_version' => $from,
-                'to_version' => $to,
-                'migrations' => $migrations ? implode("\n", $migrations) : null,
-                'backup_file' => $backup ? basename($backup) : null,
-                'status' => $status,
-                'message' => mb_substr($message, 0, 5000),
-                'triggered_by' => $by,
-                'created_at' => now(),
-            ]);
-        } catch (\PDOException) {
-            // update_history may not exist if the very first migration failed
-        }
+        return DeploymentService::migrateDatabase($triggeredBy, $backup);
     }
 }
