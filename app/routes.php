@@ -78,6 +78,15 @@ return function (Router $r): void {
         $r->post('/hosting/{id}/terminate', [Admin\ServiceController::class, 'terminate'], ['super']);
 
         $r->get('/domains', [Admin\DomainController::class, 'index']);
+
+        $r->get('/accounts', [Admin\ServerAccountController::class, 'index']);
+        $r->post('/accounts/{id}/{username}/suspend', [Admin\ServerAccountController::class, 'suspend']);
+        $r->post('/accounts/{id}/{username}/unsuspend', [Admin\ServerAccountController::class, 'unsuspend']);
+        $r->post('/accounts/{id}/{username}/package', [Admin\ServerAccountController::class, 'changePackage']);
+        $r->post('/accounts/{id}/{username}/terminate', [Admin\ServerAccountController::class, 'terminate']);
+        $r->post('/accounts/{id}/{username}/login', [Admin\ServerAccountController::class, 'login']);
+        $r->post('/accounts/{id}/{username}/reset-password', [Admin\ServerAccountController::class, 'resetPassword']);
+        $r->post('/accounts/{id}/{username}/force-password', [Admin\ServerAccountController::class, 'forcePassword']);
         $r->get('/domains/create', [Admin\DomainController::class, 'create']);
         $r->post('/domains', [Admin\DomainController::class, 'store']);
         $r->get('/domains/view/{id}', [Admin\DomainController::class, 'show']);

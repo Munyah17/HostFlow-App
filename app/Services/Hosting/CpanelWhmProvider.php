@@ -365,6 +365,34 @@ final class CpanelWhmProvider implements HostingProviderInterface
         return $uapi->success ? $uapi : $res;
     }
 
+    /** Per-account bandwidth for the current period via WHM `showbw`. */
+    public function bandwidthUsage(): ProviderResult
+    {
+        $res = $this->call('showbw', [], 60);
+        if (!$res->success) {
+            return $res;
+        }
+        $accounts = [];
+        $totalUsed = 0;
+        $totalLimit = 0;
+        foreach ((array) ($res->data['acct'] ?? []) as $a) {
+            $user = strtolower((string) ($a['user'] ?? ''));
+            if ($user === '') {
+                continue;
+            }
+            $used = (int) ($a['totalbytes'] ?? 0);
+            $limit = isset($a['limit']) && is_numeric($a['limit']) ? (int) $a['limit'] : null;
+            $accounts[$user] = [
+                'used_bytes' => $used,
+                'limit_bytes' => $limit,
+                'domains' => count((array) ($a['bwusage'] ?? [])),
+            ];
+            $totalUsed += $used;
+            $totalLimit += $limit ?? 0;
+        }
+        return ProviderResult::ok('OK', ['accounts' => $accounts, 'total_used' => $totalUsed, 'total_limit' => $totalLimit > 0 ? $totalLimit : null]);
+    }
+
     /** Service statuses (httpd, mysql, ...) via WHM `servicestatus`. */
     public function serviceStatus(): ProviderResult
     {
@@ -712,6 +740,18 @@ final class CpanelWhmProvider implements HostingProviderInterface
             'disk_limit_mb' => self::sizeToMb($a['disklimit'] ?? null),
             'created_at' => $start,
             'owner' => (string) ($a['owner'] ?? ''),
+            'ip' => (string) ($a['ip'] ?? ''),
+            'partition' => (string) ($a['partition'] ?? ''),
+            'theme' => (string) ($a['theme'] ?? ''),
+            'inodes_used' => isset($a['inodesused']) && is_numeric($a['inodesused']) ? (int) $a['inodesused'] : null,
+            'max_subdomains' => self::limit($a['maxsub'] ?? null),
+            'max_parked' => self::limit($a['maxparked'] ?? null),
+            'max_addon_domains' => self::limit($a['maxaddons'] ?? null),
+            'noshell' => (string) ($a['shell'] ?? '') === '/usr/local/cpanel/bin/noshell',
+            'backup' => (int) ($a['backup'] ?? 0) === 1,
+            'has_backup' => (int) ($a['has_backup'] ?? 0) === 1,
+            'is_locked' => (int) ($a['is_locked'] ?? 0) === 1,
+            'temporary' => (int) ($a['temporary'] ?? 0) === 1,
         ];
     }
 

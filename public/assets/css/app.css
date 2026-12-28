@@ -278,3 +278,17 @@ details.fold[open]>summary::after{transform:rotate(90deg)}
 .mail-toolbar .btn[disabled]{opacity:.45;cursor:not-allowed}
 .mail-pager-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
 .mail-pager-row .pagination{margin:0}
+
+/* ---------- Server accounts ---------- */
+.row-suspended td{background:rgba(197,68,85,.05)}
+.acct-actions{display:flex;align-items:center;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.acct-actions .inline{display:inline-flex;align-items:center;gap:6px}
+.acct-reason{width:130px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;font-size:12px}
+.more-actions{position:relative;display:inline-block}
+.more-actions>summary{list-style:none;cursor:pointer}
+.more-actions>summary::-webkit-details-marker{display:none}
+.more-actions .menu .inline-form{display:flex;flex-direction:column;gap:6px;padding:8px}
+.more-actions .menu .inline-form label{font-size:11px;color:var(--muted);display:grid;gap:4px}
+.more-actions .menu .inline-form select{padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-size:12px;background:#fff}
+.more-actions .menu .btn{width:100%;justify-content:flex-start}
+.more-actions .menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}

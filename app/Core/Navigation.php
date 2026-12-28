@@ -30,6 +30,7 @@ final class Navigation
             ['label' => 'App Hosting', 'url' => '/app-hosting', 'icon' => 'hosting', 'section' => 'Services', 'roles' => [self::S, self::A], 'order' => 39],
             ['label' => 'Email Hosting', 'url' => '/email-hosting', 'icon' => 'email', 'section' => 'Services', 'roles' => [self::S, self::A], 'order' => 40],
             ['label' => 'Domains', 'url' => '/domains', 'icon' => 'domains', 'section' => 'Services', 'roles' => [self::S, self::A], 'order' => 45],
+            ['label' => 'Server Accounts', 'url' => '/accounts', 'icon' => 'hosting', 'section' => 'Services', 'roles' => [self::S, self::A], 'order' => 46],
             ['label' => 'Plans & Pricing', 'url' => '/hosting/plans', 'icon' => 'plans', 'section' => 'Services', 'roles' => [self::S, self::A], 'order' => 50],
             // Staff — Billing
             ['label' => 'Invoices', 'url' => '/billing/invoices', 'icon' => 'invoices', 'section' => 'Billing', 'roles' => [self::S, self::A], 'order' => 60],
