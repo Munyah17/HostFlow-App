@@ -32,14 +32,14 @@
         <tr>
           <td><input type="text" name="item_desc[]" value="<?= e(is_array($oldDesc) ? ($oldDesc[$i] ?? '') : '') ?>" placeholder="e.g. Business hosting renewal" maxlength="255" class="w-full"></td>
           <?php if ($services): ?><td><select name="item_service[]"><option value="">—</option><?php foreach ($services as $sv): ?><option value="<?= (int) $sv['id'] ?>" <?= (int) (is_array($oldSvc) ? ($oldSvc[$i] ?? 0) : 0) === (int) $sv['id'] ? 'selected' : '' ?>><?= e($sv['domain']) ?></option><?php endforeach; ?></select></td><?php endif; ?>
-          <td><input type="number" name="item_qty[]" value="<?= e(is_array($oldQty) ? ($oldQty[$i] ?? '1') : '1') ?>" min="0.01" step="0.01" class="w-full"></td>
+          <td><input type="number" name="item_qty[]" value="<?= e(is_array($oldQty) ? ($oldQty[$i] ?? '1') : '1') ?>" min="0.01" step="0.01" class="w-full" data-keep-value></td>
           <td><input type="number" name="item_price[]" value="<?= e(is_array($oldPrice) ? ($oldPrice[$i] ?? '') : '') ?>" min="0" step="0.01" class="w-full"></td>
           <td><button type="button" class="link-btn" onclick="this.closest('tr').remove()">✕</button></td>
         </tr>
       <?php endfor; ?>
       </tbody>
     </table></div>
-    <div class="form-actions"><button type="button" class="btn ghost small" id="add-item">+ Add item</button></div>
+    <div class="form-actions"><button type="button" class="btn ghost small" data-add-row="#items-table">+ Add item</button></div>
 
     <div class="form-grid mt-14">
       <label class="field"><span>Discount (<?= e(setting('currency', 'USD')) ?>)</span><input type="number" name="discount" value="<?= e(old('discount')) ?>" min="0" step="0.01"><?= field_error('discount') ?></label>
@@ -50,12 +50,4 @@
   </form>
 </div>
 
-<script>
-document.getElementById('add-item').addEventListener('click', function () {
-  var tbody = document.querySelector('#items-table tbody');
-  var tr = tbody.rows[0].cloneNode(true);
-  tr.querySelectorAll('input').forEach(function (i) { i.value = i.name === 'item_qty[]' ? '1' : ''; });
-  tr.querySelectorAll('select').forEach(function (s) { s.selectedIndex = 0; });
-  tbody.appendChild(tr);
-});
-</script>
+

@@ -1,5 +1,11 @@
 <?php
 $providersJson = json_encode(array_map(fn ($p) => ['id' => $p['id'], 'label' => $p['label'], 'platform' => $p['platform'], 'models' => $p['models']], $providers));
+$aiConfig = json_encode([
+    'providers' => json_decode($providersJson, true),
+    'chat' => url('/client/ai/chat'),
+    'page' => url('/client/ai'),
+    'csrf' => \App\Core\Csrf::token(),
+]);
 $byokPresets = array_diff_key($presets, ['anthropic' => true]); // anthropic handled separately below
 ?>
 <?= view('components.heading', [
@@ -52,7 +58,7 @@ $byokPresets = array_diff_key($presets, ['anthropic' => true]); // anthropic han
       <div id="ai-typing" style="display:none" class="ai-msg" style="align-self:flex-start;padding:10px 14px;border-radius:10px;background:var(--bg-soft,#f1f5f9)">Thinking…</div>
     </div>
 
-    <form id="ai-form" class="inline-form mt-14" style="flex-wrap:nowrap">
+    <form id="ai-form" class="inline-form mt-14" style="flex-wrap:nowrap" data-ai="<?= e($aiConfig) ?>">
       <?= csrf_field() ?>
       <input type="hidden" name="conversation_id" id="ai-conv-id" value="<?= (int) ($conversation['id'] ?? 0) ?>">
       <textarea name="message" id="ai-input" rows="2" placeholder="Ask VibeCoder to build, debug or explain code…" required style="flex:1;resize:vertical"></textarea>
@@ -99,98 +105,3 @@ $byokPresets = array_diff_key($presets, ['anthropic' => true]); // anthropic han
     <p class="help">Get keys at: <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Groq</a> · <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">OpenAI</a> · <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">DeepSeek</a> · <a href="https://platform.moonshot.ai/console/api-keys" target="_blank" rel="noopener">Kimi</a> · <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter</a> · <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Anthropic</a></p>
   </details>
 </div>
-
-<script>
-(function () {
-  var providers = <?= $providersJson ?>;
-  var providerSelect = document.getElementById('ai-provider');
-  var modelSelect = document.getElementById('ai-model');
-  function fillModels() {
-    var p = providers.find(function (x) { return x.id === providerSelect.value; });
-    modelSelect.innerHTML = '';
-    if (!p) { return; }
-    var ids = Object.keys(p.models || {});
-    if (!ids.length) {
-      var opt = document.createElement('option');
-      opt.value = ''; opt.textContent = 'Default model';
-      modelSelect.appendChild(opt);
-      return;
-    }
-    ids.forEach(function (id) {
-      var opt = document.createElement('option');
-      opt.value = id; opt.textContent = p.models[id];
-      modelSelect.appendChild(opt);
-    });
-  }
-  providerSelect.addEventListener('change', fillModels);
-  fillModels();
-
-  var form = document.getElementById('ai-form');
-  var input = document.getElementById('ai-input');
-  var send = document.getElementById('ai-send');
-  var box = document.getElementById('ai-messages');
-  var convId = document.getElementById('ai-conv-id');
-  var typing = document.getElementById('ai-typing');
-
-  function escapeHtml(s) {
-    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  }
-  function renderMd(text) {
-    // Minimal markdown: code fences + inline code + line breaks.
-    var html = escapeHtml(text);
-    html = html.replace(/```(\w*)\n([\s\S]*?)```/g, function (m, lang, code) { return '<pre style="background:#0f172a;color:#e2e8f0;padding:10px;border-radius:8px;overflow-x:auto;font-size:12px"><code>' + code.replace(/\n$/, '') + '</code></pre>'; });
-    html = html.replace(/`([^`\n]+)`/g, '<code style="background:rgba(0,0,0,.08);padding:1px 5px;border-radius:4px;font-size:12px">$1</code>');
-    html = html.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
-    return html;
-  }
-  function addMsg(role, content) {
-    var div = document.createElement('div');
-    div.className = 'ai-msg';
-    div.style.cssText = 'padding:10px 14px;border-radius:10px;max-width:85%;white-space:normal;word-break:break-word;' + (role === 'user' ? 'align-self:flex-end;background:var(--primary,#2563eb);color:#fff;' : 'align-self:flex-start;background:var(--bg-soft,#f1f5f9);');
-    div.innerHTML = role === 'user' ? escapeHtml(content) : renderMd(content);
-    box.insertBefore(div, typing);
-    box.scrollTop = box.scrollHeight;
-    return div;
-  }
-
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var message = input.value.trim();
-    if (!message) { return; }
-    addMsg('user', message);
-    input.value = '';
-    send.disabled = true;
-    typing.style.display = 'block';
-    box.scrollTop = box.scrollHeight;
-    fetch('<?= url('/client/ai/chat') ?>', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
-      body: new URLSearchParams({
-        message: message,
-        provider: providerSelect.value,
-        model: modelSelect.value,
-        conversation_id: convId.value,
-        _csrf: '<?= \App\Core\Csrf::token() ?>'
-      })
-    }).then(function (r) { return r.json(); }).then(function (data) {
-      typing.style.display = 'none';
-      send.disabled = false;
-      if (data.ok) {
-        if (!convId.value) {
-          convId.value = data.conversation_id;
-          // Reload to show the conversation in the sidebar with proper title.
-          setTimeout(function () { location.href = '<?= url('/client/ai') ?>?c=' + data.conversation_id; }, 400);
-        }
-        addMsg('assistant', data.content);
-      } else {
-        addMsg('assistant', '⚠ ' + (data.error || 'Something went wrong.'));
-      }
-    }).catch(function () {
-      typing.style.display = 'none';
-      send.disabled = false;
-      addMsg('assistant', '⚠ Network error — please try again.');
-    });
-  });
-  box.scrollTop = box.scrollHeight;
-})();
-</script>

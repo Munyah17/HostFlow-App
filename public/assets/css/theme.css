@@ -148,10 +148,40 @@ tbody tr:hover { background: var(--blue-50); }
 
 /* ---------- Forms ---------- */
 input, select, textarea {
-  border-radius: var(--radius-sm);
-  border-color: var(--line);
-  transition: border-color .18s, box-shadow .18s;
+  font-family: inherit;
+  font-size: 13.5px;
+  color: var(--text);
 }
+input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="hidden"]):not([type="range"]):not([type="file"]):not([type="image"]):not([type="color"]),
+select, textarea {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  padding: 9px 12px;
+  min-height: 40px;
+  transition: border-color .15s, box-shadow .15s;
+}
+textarea { min-height: 96px; }
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px;
+}
+.form-grid select, .field select, .filters select, .inline-form select,
+.more-actions .menu .inline-form select, .row-form select, .compact-select,
+td select, label select {
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px;
+}
+input[type="checkbox"], input[type="radio"] { accent-color: var(--blue-600); }
 input:focus, select:focus, textarea:focus {
   border-color: var(--blue-500);
   box-shadow: 0 0 0 3px rgba(59, 123, 255, .15);
@@ -175,7 +205,7 @@ legend { color: var(--blue-800); }
 .tabs a { border-radius: 8px 8px 0 0; transition: color .15s, background .15s; }
 .tabs a:hover { background: var(--blue-50); }
 .tabs a.active { color: var(--blue-600); border-bottom-color: var(--blue-600); font-weight: 600; }
-.filters input, .filters select { border-radius: var(--radius-sm); }
+.filters input, .filters select { border-radius: 8px; }
 .pagination a, .pagination span { border-radius: 8px; transition: all .15s; }
 .pagination a:hover { border-color: var(--blue-500); color: var(--blue-600); }
 .pagination .current { background: linear-gradient(135deg, var(--blue-600), var(--blue-500)); border-color: transparent; }
@@ -358,14 +388,18 @@ legend { color: var(--blue-800); }
 [data-theme="dark"] table th { background: var(--blue-50); color: var(--blue-400); }
 [data-theme="dark"] td, [data-theme="dark"] th { border-bottom-color: var(--line); }
 [data-theme="dark"] tbody tr:hover { background: var(--blue-50); }
+[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="hidden"]):not([type="range"]):not([type="file"]):not([type="image"]):not([type="color"]),
+[data-theme="dark"] select, [data-theme="dark"] textarea {
+  background-color: #0d1626; color: var(--text); border-color: var(--line);
+}
 [data-theme="dark"] input, [data-theme="dark"] select, [data-theme="dark"] textarea,
 [data-theme="dark"] .filters input, [data-theme="dark"] .filters select,
 [data-theme="dark"] .inline-form select, [data-theme="dark"] .inline-form input,
 [data-theme="dark"] .row-form .compact-select {
-  background: #0d1626; color: var(--text); border-color: var(--line);
+  background-color: #0d1626; color: var(--text); border-color: var(--line);
 }
 [data-theme="dark"] .field input, [data-theme="dark"] .field select, [data-theme="dark"] .field textarea,
-[data-theme="dark"] .form-grid input, [data-theme="dark"] .form-grid select, [data-theme="dark"] .form-grid textarea { background: #0d1626; }
+[data-theme="dark"] .form-grid input, [data-theme="dark"] .form-grid select, [data-theme="dark"] .form-grid textarea { background-color: #0d1626; }
 [data-theme="dark"] input:focus, [data-theme="dark"] select:focus, [data-theme="dark"] textarea:focus {
   border-color: var(--blue-500); box-shadow: 0 0 0 3px rgba(110, 160, 255, .18);
 }

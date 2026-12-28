@@ -12,7 +12,7 @@
     <div class="form-grid">
       <label class="field"><span>Server name *</span><input type="text" name="name" value="<?= e(old('name', $provider['name'] ?? '')) ?>" required maxlength="120" placeholder="e.g. Main WHM server"><?= field_error('name') ?></label>
       <label class="field"><span>Type *</span>
-        <select name="type">
+        <select name="type" data-provider-type>
           <?php foreach ($types as $key => $t): ?><option value="<?= e($key) ?>" <?= old('type', $provider['type'] ?? 'cpanel_whm') === $key ? 'selected' : '' ?>><?= e($t['label']) ?></option><?php endforeach; ?>
         </select>
         <?= field_error('type') ?>
@@ -36,16 +36,3 @@
   </form>
 </div>
 <?php if (!$isApp): ?><style>.app-only{display:none}</style><?php else: ?><style>.cp-only{display:none}</style><?php endif; ?>
-<script>
-(function(){
-  var sel = document.querySelector('select[name="type"]');
-  if (!sel) return;
-  function sync(){
-    var app = sel.value === 'vercel_supabase';
-    document.querySelectorAll('.cp-only').forEach(function(el){ el.style.display = app ? 'none' : ''; });
-    document.querySelectorAll('.app-only').forEach(function(el){ el.style.display = app ? '' : 'none'; });
-    document.querySelectorAll('.cp-only input[required], .cp-only select[required]').forEach(function(el){ el.required = !app; });
-  }
-  sel.addEventListener('change', sync); sync();
-})();
-</script>

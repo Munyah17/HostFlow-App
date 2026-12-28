@@ -92,6 +92,20 @@
     });
   }
 
+  // "Add row" buttons: <button data-add-row="#table-id"> clones the first body row.
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-add-row]');
+    if (!btn) return;
+    var table = document.querySelector(btn.dataset.addRow);
+    var tbody = table && table.querySelector('tbody');
+    if (!tbody || !tbody.rows.length) return;
+    var tr = tbody.rows[0].cloneNode(true);
+    tr.querySelectorAll('input').forEach(function (i) { i.value = i.hasAttribute('data-keep-value') ? (i.getAttribute('value') || '') : ''; });
+    tr.querySelectorAll('select').forEach(function (s) { s.selectedIndex = 0; });
+    tr.querySelectorAll('textarea').forEach(function (t) { t.value = ''; });
+    tbody.appendChild(tr);
+  });
+
   // Client-side quick filter for tables: <input data-table-filter="#table-id">.
   document.querySelectorAll('[data-table-filter]').forEach(function (input) {
     var table = document.querySelector(input.dataset.tableFilter);
@@ -102,6 +116,40 @@
         tr.style.display = tr.textContent.toLowerCase().indexOf(q) === -1 ? 'none' : '';
       });
     });
+  });
+
+  // Provider type toggle: <select data-provider-type> switches .cp-only / .app-only fields.
+  document.addEventListener('change', function (e) {
+    var sel = e.target.closest('select[data-provider-type]');
+    if (!sel) return;
+    var app = sel.value === 'vercel_supabase';
+    var scope = sel.closest('form') || document;
+    scope.querySelectorAll('.cp-only').forEach(function (el) { el.style.display = app ? 'none' : ''; });
+    scope.querySelectorAll('.app-only').forEach(function (el) { el.style.display = app ? '' : 'none'; });
+    scope.querySelectorAll('.cp-only input[required], .cp-only select[required], .cp-only textarea[required]').forEach(function (el) { el.required = !app; });
+  });
+
+  // Domain availability check: <input data-domain-check="/url" data-domain-check-out="#el">.
+  document.querySelectorAll('[data-domain-check]').forEach(function (input) {
+    var out = document.querySelector(input.dataset.domainCheckOut || '#domain-availability');
+    if (!out) return;
+    var timer = null;
+    function check() {
+      var domain = input.value.trim().toLowerCase();
+      if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) { out.textContent = ''; return; }
+      out.textContent = 'Checking availability…';
+      fetch(input.dataset.domainCheck + '?domain=' + encodeURIComponent(domain))
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d.ok) { out.textContent = d.error || ''; return; }
+          if (d.available === true) { out.innerHTML = '<span style="color:green">✓ Available' + (d.price ? ' — ' + d.price : '') + '</span>'; }
+          else if (d.available === false) { out.innerHTML = '<span style="color:red">✗ Not available' + (d.message ? ' — ' + d.message : '') + '</span>'; }
+          else { out.textContent = d.message || 'Availability will be confirmed after payment.'; }
+        })
+        .catch(function () { out.textContent = ''; });
+    }
+    input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(check, 600); });
+    input.addEventListener('blur', check);
   });
 
   // Auto-submit filter selects.
