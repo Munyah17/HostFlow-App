@@ -21,6 +21,7 @@ final class Navigation
             ['label' => 'Dashboard', 'url' => '/dashboard', 'icon' => 'dashboard', 'section' => 'Manage', 'roles' => [self::S, self::A], 'order' => 10],
             ['label' => 'Customers', 'url' => '/customers', 'icon' => 'customers', 'section' => 'Manage', 'roles' => [self::S, self::A], 'order' => 20],
             ['label' => 'Support', 'url' => '/support', 'icon' => 'support', 'section' => 'Manage', 'roles' => [self::S, self::A], 'order' => 90],
+            ['label' => 'Mail', 'url' => '/mail', 'icon' => 'email', 'section' => 'Manage', 'roles' => [self::S, self::A], 'order' => 91],
             ['label' => 'WhatsApp', 'url' => '/whatsapp', 'icon' => 'support', 'section' => 'Manage', 'roles' => [self::S, self::A], 'order' => 92],
             // Staff — Services
             ['label' => 'Web Hosting', 'url' => '/hosting', 'icon' => 'hosting', 'section' => 'Services', 'roles' => [self::S, self::A], 'order' => 30, 'exclude' => ['/hosting/plans']],

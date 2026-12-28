@@ -137,6 +137,12 @@ return function (Router $r): void {
         $r->post('/support/tickets/{id}/reply', [Admin\SupportController::class, 'reply']);
         $r->post('/support/tickets/{id}/update', [Admin\SupportController::class, 'update']);
 
+        $r->get('/mail', [Admin\MailController::class, 'index']);
+        $r->get('/mail/message', [Admin\MailController::class, 'show']);
+        $r->get('/mail/compose', [Admin\MailController::class, 'compose']);
+        $r->post('/mail/send', [Admin\MailController::class, 'send']);
+        $r->get('/mail/attachment', [Admin\MailController::class, 'attachment']);
+
         $r->get('/whatsapp', [Admin\WhatsAppController::class, 'index']);
         $r->get('/whatsapp/{phone}', [Admin\WhatsAppController::class, 'show']);
         $r->post('/whatsapp/{phone}/reply', [Admin\WhatsAppController::class, 'reply']);

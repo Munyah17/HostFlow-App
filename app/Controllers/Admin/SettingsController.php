@@ -52,6 +52,11 @@ final class SettingsController extends Controller
             ['smtp_encryption', 'Encryption', 'select:tls=>TLS,ssl=>SSL,none=>None', 'in:tls,ssl,none'],
             ['smtp_username', 'SMTP username', 'text', 'max:190'],
             ['smtp_password', 'SMTP password', 'password', ''],
+            ['imap_host', 'IMAP host (blank = same as SMTP host)', 'text', 'max:190'],
+            ['imap_port', 'IMAP port', 'number', 'integer|min:1|max:65535'],
+            ['imap_encryption', 'IMAP encryption', 'select:ssl=>SSL,tls=>TLS,none=>None', 'in:ssl,tls,none'],
+            ['imap_username', 'IMAP username (blank = SMTP username)', 'text', 'max:190'],
+            ['imap_password', 'IMAP password (blank = SMTP password)', 'password', ''],
         ]],
         'payments' => ['label' => 'Payments', 'fields' => [
             ['paynow_enabled', 'Accept Paynow payments', 'checkbox', ''],

@@ -16,7 +16,7 @@ final class Settings
     private static ?array $cache = null;
 
     /** Keys whose values are always stored encrypted. */
-    public const SECRET_KEYS = ['smtp_password', 'paynow_integration_key', 'stripe_secret_key', 'stripe_webhook_secret', 'backup_s3_secret', 'whatsapp_access_token', 'whatsapp_app_secret', 'groq_api_key', 'nivacity_api_key', 'nivacity_api_secret', 'manage2_password', 'manage2_apikey'];
+    public const SECRET_KEYS = ['smtp_password', 'imap_password', 'paynow_integration_key', 'stripe_secret_key', 'stripe_webhook_secret', 'backup_s3_secret', 'whatsapp_access_token', 'whatsapp_app_secret', 'groq_api_key', 'nivacity_api_key', 'nivacity_api_secret', 'manage2_password', 'manage2_apikey'];
 
     public const DEFAULTS = [
         // General / business
@@ -62,6 +62,11 @@ final class Settings
         'smtp_password' => '',
         'mail_from_address' => '',
         'mail_from_name' => 'Global Space Web Hosting',
+        'imap_host' => '',
+        'imap_port' => '993',
+        'imap_encryption' => 'ssl',
+        'imap_username' => '',
+        'imap_password' => '',
         // Payments
         'paynow_enabled' => '0',
         'paynow_integration_id' => '',
