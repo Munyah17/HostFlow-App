@@ -1,23 +1,37 @@
 # Deploy HostFlow to cPanel automatically on every push to main.
-# The workflow uploads one compressed release archive, then the authenticated
+# The workflow publishes one compressed release archive, then the authenticated
 # deploy hook extracts it on the server and runs pending database migrations.
 #
-# ONE-TIME SETUP (GitHub.com -> repo -> Settings -> Secrets and variables -> Actions):
-#   FTP_SERVER        e.g. ftp.globalspaceweb.co.zw (or your domain / cPanel FTP host)
-#   FTP_USERNAME      e.g. hostflow@globalspaceweb.co.zw or your cPanel user
-#   FTP_PASSWORD      the FTP or cPanel password
-#   APP_URL           https://your-domain.co.zw (the public app URL)
-#   FTP_REMOTE_DIR    optional path to the install directory when the FTP login starts elsewhere
-#   DEPLOY_HOOK_TOKEN optional legacy fallback; each run also uploads a one-time deploy token
+# Two interchangeable transports, no FTP anywhere:
+#   PULL (always on): the archive is published to the rolling "deploy-latest"
+#     GitHub Release; the hook downloads + checksum-verifies it itself. Needs no
+#     cPanel credentials — only APP_URL and DEPLOY_HOOK_TOKEN.
+#   PUSH (optional): the archive and bootstrap files are also uploaded over
+#     HTTPS through the cPanel API into the exact install directory. Useful when
+#     the server cannot reach github.com, and to refresh deploy-hook.php itself.
 #
-# In cPanel create an FTP account pointed at the app's install directory
-# (the folder that contains app/, public/, config/, etc.) so files land in the right place.
+# ONE-TIME SETUP (GitHub.com -> repo -> Settings -> Secrets and variables -> Actions):
+#   APP_URL           https://your-domain.co.zw (the public app URL)
+#   DEPLOY_HOOK_TOKEN the token in the server's .env (required for pull deploys)
+#   CPANEL_HOST       optional push: cPanel host (e.g. globalspaceweb.co.zw or server name)
+#   CPANEL_USER       optional push: cPanel username
+#   CPANEL_API_TOKEN  optional push: cPanel -> Manage API Tokens -> create
+#   CPANEL_DEPLOY_DIR optional push: install dir (e.g. admin.globalspaceweb.co.zw
+#                     or /home/USER/folder — relative paths resolve against the home dir)
+#
+# For the very first pull-only deploy, upload public/deploy-hook.php and
+# app/Services/{DeploymentService,UpdateService}.php once via File Manager —
+# after that every release self-updates.
 name: Deploy to cPanel
 
 on:
   push:
     branches: [main]
   workflow_dispatch: {}
+
+# Publishing the rolling release archive requires write access to the repo.
+permissions:
+  contents: write
 
 # A newer push supersedes older deployments instead of letting several slow
 # FTP uploads compete with each other.
@@ -29,6 +43,9 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # Job-level so the cPanel step can gate itself on whether push secrets exist.
+      CPANEL_API_TOKEN: ${{ secrets.CPANEL_API_TOKEN }}
     steps:
       - name: Get code
         uses: actions/checkout@v4
@@ -82,71 +99,91 @@ jobs:
           test -s "$archive"
           ls -lh "$archive"
 
-      - name: Install lftp
-        run: sudo apt-get update && sudo apt-get install -y lftp
-
-      - name: Upload release and bootstrap deploy hook
-        # Sending one archive avoids the hundreds of fragile FTP data connections
-        # caused by mirroring individual files. The small bootstrap files let an
-        # older installed copy learn how to extract the archive before the hook runs.
+      - name: Publish release archive to GitHub Releases
+        # Pull path: the deploy hook downloads this asset (plus its .sha256
+        # sidecar) when no archive was pushed. Rolling release, always current.
         env:
-          FTP_HOST: ${{ secrets.FTP_SERVER }}
-          FTP_USER: ${{ secrets.FTP_USERNAME }}
-          FTP_PASS: ${{ secrets.FTP_PASSWORD }}
-          FTP_REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          nonce=$(openssl rand -hex 32)
-          echo "::add-mask::$nonce"
-          echo "DEPLOY_NONCE=$nonce" >> "$GITHUB_ENV"
-          printf '%s' "$nonce" > "$RUNNER_TEMP/deploy-auth"
+          sha256sum "$RUNNER_TEMP/hostflow-deploy.tar.gz" | awk '{print $1}' > "$RUNNER_TEMP/hostflow-deploy.tar.gz.sha256"
+          gh release view deploy-latest >/dev/null 2>&1 || \
+            gh release create deploy-latest --title "Latest deployment archive" --notes "Rolling release consumed by the cPanel deploy hook." --latest=false
+          gh release upload deploy-latest "$RUNNER_TEMP/hostflow-deploy.tar.gz" --clobber
+          gh release upload deploy-latest "$RUNNER_TEMP/hostflow-deploy.tar.gz.sha256" --clobber
 
-          probe_remote_dir() {
-            local candidate="$1"
-            lftp -u "$FTP_USER,$FTP_PASS" -e "set ftp:ssl-allow no; set cmd:fail-exit yes; set net:timeout 20; set net:max-retries 2; cd '$candidate'; ls .env; ls app; ls public; bye" "ftp://$FTP_HOST" >/dev/null 2>&1
-          }
-          candidates=()
-          if [ -n "${FTP_REMOTE_DIR:-}" ]; then
-            candidates+=("$FTP_REMOTE_DIR")
-          fi
-          candidates+=(. admin.globalspaceweb.co.zw public_html/admin.globalspaceweb.co.zw public_html/admin admin globalspaceweb.co.zw public_html hostflow public_html/hostflow domains/admin.globalspaceweb.co.zw)
-          remote_dir=""
-          for candidate in "${candidates[@]}"; do
-            if probe_remote_dir "$candidate"; then
-              remote_dir="$candidate"
-              echo "Found the live HostFlow installation over FTP (relative path: $candidate)."
-              break
-            fi
-          done
-          if [ -z "$remote_dir" ]; then
-            echo "Could not locate the live HostFlow installation over FTP. Set FTP_REMOTE_DIR to the directory containing .env, app/, and public/."
+      - name: Upload release and bootstrap deploy hook (cPanel API)
+        # Push path (optional): uploads over HTTPS through the cPanel API into
+        # the exact install directory — no FTP. The one-time nonce authorizes
+        # this run's hook call; the bootstrap files keep an older installed copy
+        # able to extract archives and pull future releases.
+        if: ${{ env.CPANEL_API_TOKEN != '' }}
+        env:
+          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+          CPANEL_USER: ${{ secrets.CPANEL_USER }}
+          CPANEL_DEPLOY_DIR: ${{ secrets.CPANEL_DEPLOY_DIR }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CPANEL_HOST" ] || [ -z "$CPANEL_DEPLOY_DIR" ]; then
+            echo "CPANEL_HOST and CPANEL_DEPLOY_DIR are required when CPANEL_API_TOKEN is set."
             exit 1
           fi
 
-          remote_archive="storage/deploy-incoming-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz"
-          lftp <<EOF
-          set ftp:ssl-allow no
-          set cmd:fail-exit yes
-          set net:timeout 30
-          set net:max-retries 8
-          set net:reconnect-interval-base 5
-          set net:reconnect-interval-multiplier 1.5
-          open -u $FTP_USER,$FTP_PASS ftp://$FTP_HOST
-          cd "$remote_dir"
-          mkdir -fp storage app/Services public
-          put -c $RUNNER_TEMP/hostflow-deploy.tar.gz -o "$remote_archive"
-          rm -f storage/deploy-incoming.tar.gz || echo No previous release archive to replace
-          mv "$remote_archive" storage/deploy-incoming.tar.gz
-          put $RUNNER_TEMP/deploy-auth -o storage/deploy-auth
-          put app/Services/DeploymentService.php -o app/Services/DeploymentService.php
-          put app/Services/UpdateService.php -o app/Services/UpdateService.php
-          put public/deploy-hook.php -o public/deploy-hook.php
-          bye
-          EOF
+          nonce=$(openssl rand -hex 32)
+          echo "::add-mask::$nonce"
+          echo "DEPLOY_NONCE=$nonce" >> "$GITHUB_ENV"
+
+          staging="$RUNNER_TEMP/upload"
+          mkdir -p "$staging/storage" "$staging/services" "$staging/public"
+          printf '%s' "$nonce" > "$staging/storage/deploy-auth"
+          cp "$RUNNER_TEMP/hostflow-deploy.tar.gz" "$staging/storage/deploy-incoming.tar.gz"
+          cp app/Services/DeploymentService.php app/Services/UpdateService.php "$staging/services/"
+          cp public/deploy-hook.php "$staging/public/"
+
+          cat > "$RUNNER_TEMP/check_upload.py" <<'PY'
+          import json
+          import sys
+
+          result = json.load(sys.stdin).get("result", {})
+          for u in result.get("data", {}).get("uploads", []):
+              print(f"  {u.get('file')}: {u.get('reason')}")
+          if result.get("status") != 1 or result.get("data", {}).get("failed"):
+              print("UPLOAD FAILED: " + json.dumps(result.get("errors") or result.get("data", {})), file=sys.stderr)
+              sys.exit(1)
+          PY
+
+          upload_dir() {
+            local target_dir="$1"; shift
+            local enc
+            enc=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$target_dir")
+            local args=(-sS -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_API_TOKEN}")
+            local i=0 f
+            for f in "$@"; do args+=(-F "file-$i=@$f"); i=$((i + 1)); done
+            local resp
+            if ! resp=$(curl "${args[@]}" "https://${CPANEL_HOST}:2083/execute/Fileman/upload_files?dir=${enc}&overwrite=1"); then
+              echo "$resp"
+              echo "cPanel API request to ${target_dir} failed" >&2
+              return 1
+            fi
+            echo "$resp" | python3 "$RUNNER_TEMP/check_upload.py"
+          }
+
+          echo "Uploading release archive + deploy token to ${CPANEL_DEPLOY_DIR}/storage"
+          upload_dir "${CPANEL_DEPLOY_DIR}/storage" "$staging/storage/deploy-incoming.tar.gz" "$staging/storage/deploy-auth"
+          echo "Uploading deploy hook bootstrap files"
+          upload_dir "${CPANEL_DEPLOY_DIR}/app/Services" "$staging/services/DeploymentService.php" "$staging/services/UpdateService.php"
+          upload_dir "${CPANEL_DEPLOY_DIR}/public" "$staging/public/deploy-hook.php"
 
       - name: Extract release and run database migrations
+        env:
+          DEPLOY_HOOK_TOKEN: ${{ secrets.DEPLOY_HOOK_TOKEN }}
         run: |
           set -euo pipefail
+          token="${DEPLOY_NONCE:-${DEPLOY_HOOK_TOKEN:-}}"
+          if [ -z "$token" ]; then
+            echo "No deploy credential available. Set the DEPLOY_HOOK_TOKEN secret (pull deploys) or the CPANEL_* secrets (push deploys)."
+            exit 1
+          fi
           response_file="$RUNNER_TEMP/deploy-response.json"
           base_url="${{ secrets.APP_URL }}"
           base_url="${base_url%/}"
@@ -160,11 +197,11 @@ jobs:
             fi
           done
           if [ -z "$hook_url" ]; then
-            echo "Could not find the uploaded deploy hook. Check that APP_URL points at the same HostFlow installation and directory that the FTP account uploads to."
+            echo "Could not find the uploaded deploy hook. Check that APP_URL points at the same HostFlow installation and directory that CPANEL_DEPLOY_DIR uploads to."
             exit 1
           fi
           curl -fsS -X POST "$hook_url" \
-            -H "X-Deploy-Token: $DEPLOY_NONCE" \
+            -H "X-Deploy-Token: $token" \
             -H "Accept: application/json" \
             --max-time 300 \
             -o "$response_file"

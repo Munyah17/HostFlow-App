@@ -12,6 +12,8 @@ final class DeploymentService
 {
     private const ARCHIVE = 'storage/deploy-incoming.tar.gz';
     private const MANIFEST = 'storage/deploy-manifest.json';
+    /** Rolling GitHub Release asset downloaded when no archive was uploaded with the hook call. */
+    private const DEFAULT_ARCHIVE_URL = 'https://github.com/Munyah17/HostFlow-App/releases/download/deploy-latest/hostflow-deploy.tar.gz';
 
     /** Authenticated deployment endpoint used by both the router and the standalone bootstrap file. */
     public static function handleHook(): never
@@ -28,11 +30,18 @@ final class DeploymentService
         }
         self::consumeOneTimeToken();
         \App\Core\Auth::recordThrottle('deploy_hook');
+        $archiveError = null;
         try {
-            $deployment = is_file(BASE_PATH . '/storage/deploy-incoming.tar.gz') ? self::installIncomingArchive() : null;
+            if (!is_file(BASE_PATH . '/' . self::ARCHIVE)) {
+                $archiveError = self::fetchIncomingArchive();
+                if ($archiveError !== null) {
+                    \App\Core\Logger::log('warning', 'Release archive download failed: ' . $archiveError, [], 'deploy');
+                }
+            }
+            $deployment = is_file(BASE_PATH . '/' . self::ARCHIVE) ? self::installIncomingArchive() : null;
             $result = self::migrateDatabase('deploy', true);
             \App\Core\Logger::info('Deploy hook completed', ['applied' => count($result['applied']), 'version' => app_version(), 'deployment' => $deployment], 'deploy');
-            json_response(['ok' => true, 'applied' => $result['applied'], 'version' => app_version(), 'deployment' => $deployment]);
+            json_response(['ok' => true, 'applied' => $result['applied'], 'version' => app_version(), 'deployment' => $deployment, 'archive_error' => $archiveError]);
         } catch (\Throwable $e) {
             \App\Core\Logger::error('Deploy hook migration failed: ' . $e->getMessage(), [], 'deploy');
             http_response_code(500);
@@ -163,6 +172,103 @@ final class DeploymentService
         @unlink($archive);
 
         return ['files' => count($files), 'entries' => $entries, 'removed' => $deleted, 'bytes' => $size];
+    }
+
+    /**
+     * Pull-mode deployment: when the workflow did not upload an archive (no
+     * cPanel API push), download the rolling release asset it published to
+     * GitHub. The "<url>.sha256" sidecar is verified before extraction.
+     * Returns an error message, or null when the archive is ready / pull is off.
+     */
+    private static function fetchIncomingArchive(): ?string
+    {
+        $url = trim((string) \App\Core\Env::get('DEPLOY_ARCHIVE_URL', self::DEFAULT_ARCHIVE_URL));
+        if ($url === '') {
+            return null;
+        }
+        $tmp = null;
+        try {
+            $checksum = self::downloadString($url . '.sha256');
+            if ($checksum === null || !preg_match('/\b([0-9a-f]{64})\b/i', $checksum, $m)) {
+                return 'Could not download or parse the release checksum.';
+            }
+            $tmp = BASE_PATH . '/storage/deploy-download-' . bin2hex(random_bytes(4)) . '.tmp';
+            if (!self::downloadFile($url, $tmp)) {
+                return 'Could not download the release archive.';
+            }
+            if (!hash_equals(strtolower($m[1]), (string) hash_file('sha256', $tmp))) {
+                return 'Downloaded release archive failed its checksum.';
+            }
+            if (!@rename($tmp, BASE_PATH . '/' . self::ARCHIVE)) {
+                return 'Could not store the downloaded release archive.';
+            }
+            @chmod(BASE_PATH . '/' . self::ARCHIVE, 0600);
+            return null;
+        } catch (\Throwable $e) {
+            return $e->getMessage();
+        } finally {
+            if ($tmp !== null && is_file($tmp)) {
+                @unlink($tmp);
+            }
+        }
+    }
+
+    private static function downloadString(string $url): ?string
+    {
+        if (extension_loaded('curl')) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_MAXREDIRS => 5,
+                CURLOPT_CONNECTTIMEOUT => 20,
+                CURLOPT_TIMEOUT => 60,
+                CURLOPT_USERAGENT => 'HostFlow-Deploy',
+                CURLOPT_FAILONERROR => true,
+            ]);
+            $body = curl_exec($ch);
+            curl_close($ch);
+            return is_string($body) && $body !== '' ? $body : null;
+        }
+        $tmp = BASE_PATH . '/storage/deploy-' . bin2hex(random_bytes(4)) . '.tmp';
+        if (!self::downloadFile($url, $tmp)) {
+            @unlink($tmp);
+            return null;
+        }
+        $body = file_get_contents($tmp);
+        @unlink($tmp);
+        return $body === false ? null : $body;
+    }
+
+    private static function downloadFile(string $url, string $dest): bool
+    {
+        if (extension_loaded('curl')) {
+            $out = @fopen($dest, 'wb');
+            if ($out === false) {
+                return false;
+            }
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_FILE => $out,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_MAXREDIRS => 5,
+                CURLOPT_CONNECTTIMEOUT => 20,
+                CURLOPT_TIMEOUT => 300,
+                CURLOPT_USERAGENT => 'HostFlow-Deploy',
+                CURLOPT_FAILONERROR => true,
+            ]);
+            $ok = curl_exec($ch) === true;
+            curl_close($ch);
+            fclose($out);
+            return $ok && is_file($dest) && (int) filesize($dest) > 0;
+        }
+        $context = stream_context_create(['http' => [
+            'follow_location' => 1,
+            'max_redirects' => 6,
+            'timeout' => 300,
+            'user_agent' => 'HostFlow-Deploy',
+        ]]);
+        return @copy($url, $dest, $context) && is_file($dest) && (int) filesize($dest) > 0;
     }
 
     /** @return array{0:array<int,string>,1:int} */
