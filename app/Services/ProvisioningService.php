@@ -244,7 +244,7 @@ final class ProvisioningService
         if ($s['type'] === 'vps' || $s['type'] === 'external') {
             // No provider API — suspend locally and alert staff to act wherever the service lives.
             $external = $s['type'] === 'external';
-            $label = $external ? 'Out-house service' : 'VPS';
+            $label = $external ? 'External service' : 'VPS';
             db()->update('services', [
                 'status' => 'suspended', 'suspension_reason' => $reason, 'suspension_type' => $type,
                 'suspended_at' => now(), 'provider_status' => 'suspended', 'last_error' => null, 'updated_at' => now(),
@@ -289,7 +289,7 @@ final class ProvisioningService
         }
         if ($s['type'] === 'vps' || $s['type'] === 'external') {
             $external = $s['type'] === 'external';
-            $label = $external ? 'Out-house service' : 'VPS';
+            $label = $external ? 'External service' : 'VPS';
             db()->update('services', [
                 'status' => 'active', 'suspension_reason' => null, 'suspension_type' => null, 'suspended_at' => null,
                 'termination_flagged_at' => null, 'provider_status' => 'active', 'last_error' => null, 'updated_at' => now(),

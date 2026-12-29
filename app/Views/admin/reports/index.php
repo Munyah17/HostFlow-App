@@ -3,8 +3,14 @@
     'subtitle' => 'Business metrics · ' . setting('business_name'),
 ], null) ?>
 
+<form method="get" action="<?= url('/reports') ?>" class="inline-form" style="margin-bottom:14px">
+  <input type="hidden" name="days" value="<?= (int) $days ?>">
+  <label class="check" style="margin:0"><input type="checkbox" name="external" value="1" <?= $includeExternal ? 'checked' : '' ?> onchange="this.form.submit()"> <span>Include external services in totals</span></label>
+  <?php if ((float) $mrr['external'] > 0): ?><small class="muted">external MRR: <?= money($mrr['external']) ?> <?= $includeExternal ? '(included)' : '(excluded)' ?></small><?php endif; ?>
+</form>
+
 <div class="stats">
-  <div class="stat"><span>Monthly recurring revenue</span><strong><?= money($mrr['total']) ?></strong><small><?= money($mrr['web']) ?> web · <?= money($mrr['email']) ?> email</small></div>
+  <div class="stat"><span>Monthly recurring revenue</span><strong><?= money($mrr['total']) ?></strong><small><?= money($mrr['web']) ?> web · <?= money($mrr['email']) ?> email<?= $includeExternal && (float) $mrr['external'] > 0 ? ' · ' . money($mrr['external']) . ' external' : '' ?></small></div>
   <div class="stat"><span>Collected this month</span><strong><?= money($c['revenue_month']) ?></strong><small><?= (int) $c['payments_month'] ?> payment(s)</small></div>
   <div class="stat"><span>Expenses this month</span><strong><?= money($expenses['month']) ?></strong><small><?= money($expenses['recurring']) ?> recurring · <a href="<?= url('/expenses') ?>">ledger</a></small></div>
   <div class="stat"><span>Net this month</span><strong><?= money($c['revenue_month'] - $expenses['month']) ?></strong><small>Collected minus expenses</small></div>

@@ -41,7 +41,7 @@ final class ServiceController extends Controller
 
     private function listing(string $type, string $title): string
     {
-        // 'web' is the client's main services list — out-house (externally hosted)
+        // 'web' is the client's main services list — externally hosted
         // subscriptions belong there too, since from the client's side they are just hosting.
         $types = $type === 'web' ? ['web', 'external'] : [$type];
         $placeholders = implode(',', array_fill(0, count($types), '?'));

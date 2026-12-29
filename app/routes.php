@@ -89,12 +89,12 @@ return function (Router $r): void {
         $r->post('/accounts/{id}/{username}/force-password', [Admin\ServerAccountController::class, 'forcePassword']);
         $r->post('/accounts/{id}/{username}/assign', [Admin\ServerAccountController::class, 'assign']);
 
-        $r->get('/outhouse', [Admin\OuthouseController::class, 'index']);
-        $r->get('/outhouse/create', [Admin\OuthouseController::class, 'create']);
-        $r->post('/outhouse/create', [Admin\OuthouseController::class, 'store']);
-        $r->post('/outhouse/{id}/update', [Admin\OuthouseController::class, 'update']);
-        $r->post('/outhouse/{id}/invoice', [Admin\OuthouseController::class, 'invoiceNow']);
-        $r->post('/outhouse/{id}/terminate', [Admin\OuthouseController::class, 'terminate'], ['super']);
+        $r->get('/external', [Admin\ExternalController::class, 'index']);
+        $r->get('/external/create', [Admin\ExternalController::class, 'create']);
+        $r->post('/external/create', [Admin\ExternalController::class, 'store']);
+        $r->post('/external/{id}/update', [Admin\ExternalController::class, 'update']);
+        $r->post('/external/{id}/invoice', [Admin\ExternalController::class, 'invoiceNow']);
+        $r->post('/external/{id}/terminate', [Admin\ExternalController::class, 'terminate'], ['super']);
         $r->get('/domains/create', [Admin\DomainController::class, 'create']);
         $r->post('/domains', [Admin\DomainController::class, 'store']);
         $r->get('/domains/view/{id}', [Admin\DomainController::class, 'show']);

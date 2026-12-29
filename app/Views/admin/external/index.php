@@ -1,7 +1,7 @@
 <?= view('components.heading', [
-    'title' => 'Out-house billing',
-    'subtitle' => 'Subscriptions hosted outside HostFlow — invoiced, reminded and collected here, provisioned nowhere',
-    'actions' => '<a class="btn primary" href="' . url('/outhouse/create') . '">+ New subscription</a>',
+    'title' => 'External services',
+    'subtitle' => 'Billing for services hosted outside HostFlow — invoiced, reminded and collected here, provisioned nowhere',
+    'actions' => '<a class="btn primary" href="' . url('/external/create') . '">+ New subscription</a>',
 ], null) ?>
 
 <div class="alert info">
@@ -20,7 +20,7 @@
 <div class="card">
   <div class="card-head"><h3>Subscriptions</h3></div>
   <?php if (!$services): ?>
-    <div class="empty">No out-house subscriptions yet. <a href="<?= url('/outhouse/create') ?>">Add your first one</a> — pick the customer, set the price and HostFlow takes over the chasing.</div>
+    <div class="empty">No external service subscriptions yet. <a href="<?= url('/external/create') ?>">Add your first one</a> — pick the customer, set the price and HostFlow takes over the chasing.</div>
   <?php else: ?>
   <div class="table-scroll boxed">
     <table class="table data compact">
@@ -50,9 +50,9 @@
               <summary class="btn ghost small">Actions ▾</summary>
               <div class="menu wide">
                 <?php if (in_array($s['status'], ['active', 'suspended'], true)): ?>
-                  <form method="post" action="<?= url('/outhouse/' . $s['id'] . '/invoice') ?>" data-confirm="Generate the current period's invoice now and notify the customer?" data-confirm-style="primary"><?= csrf_field() ?><button type="submit">Invoice now</button></form>
+                  <form method="post" action="<?= url('/external/' . $s['id'] . '/invoice') ?>" data-confirm="Generate the current period's invoice now and notify the customer?" data-confirm-style="primary"><?= csrf_field() ?><button type="submit">Invoice now</button></form>
                   <hr>
-                  <form method="post" action="<?= url('/outhouse/' . $s['id'] . '/update') ?>" class="menu-form">
+                  <form method="post" action="<?= url('/external/' . $s['id'] . '/update') ?>" class="menu-form">
                     <?= csrf_field() ?>
                     <label>Price <input type="number" name="price" value="<?= e($s['price']) ?>" min="0.01" step="0.01" required></label>
                     <label>Cycle
@@ -66,7 +66,7 @@
                   </form>
                   <hr>
                 <?php endif; ?>
-                <form method="post" action="<?= url('/outhouse/' . $s['id'] . '/terminate') ?>" data-confirm="End this subscription? Unpaid invoices for it are cancelled (written off) and reminders stop. Nothing happens to the actual hosting — wind it down yourself wherever it lives." data-confirm-type="<?= e($s['domain']) ?>" data-confirm-button="Terminate"><?= csrf_field() ?><button type="submit" class="danger">Terminate…</button></form>
+                <form method="post" action="<?= url('/external/' . $s['id'] . '/terminate') ?>" data-confirm="End this subscription? Unpaid invoices for it are cancelled (written off) and reminders stop. Nothing happens to the actual hosting — wind it down yourself wherever it lives." data-confirm-type="<?= e($s['domain']) ?>" data-confirm-button="Terminate"><?= csrf_field() ?><button type="submit" class="danger">Terminate…</button></form>
               </div>
             </details>
             <?php else: ?>
@@ -87,7 +87,7 @@
     <div><dt>Renewal invoices</dt><dd>Generated automatically ahead of each due date (per Settings → Automation), emailed to the customer with a payment link.</dd></div>
     <div><dt>Reminders</dt><dd>The usual before-due, on-due and overdue reminders go out by email/WhatsApp — you never chase manually again.</dd></div>
     <div><dt>Payments</dt><dd>Clients pay online (Paynow/Stripe) or you record cash transfers under Billing → Payments. Either way the invoice settles and the subscription rolls forward.</dd></div>
-    <div><dt>Non-payment</dt><dd>After the grace period the subscription is flagged suspended in HostFlow and you're emailed — enforcement on the real hosting stays your call, since HostFlow can't reach it.</dd></div>
-    <div><dt>Isolation</dt><dd>These subscriptions never touch WHM, providers, sync or provisioning. They don't appear in Web Hosting lists or List Accounts.</dd></div>
+    <div><dt>Non-payment</dt><dd>Overdue reminders keep going out — that is all. External subscriptions are <b>never suspended, never warned of deletion, never deleted</b>. The suspension and deletion pipeline applies to HostFlow-managed hosting only; enforcement here stays entirely your manual decision.</dd></div>
+    <div><dt>Isolation</dt><dd>These subscriptions never touch WHM, providers, sync or provisioning. They don't appear in Web Hosting lists or List Accounts. They exist purely so your whole office runs on one system — invoicing, reminders and collection, nothing more.</dd></div>
   </dl>
 </div>

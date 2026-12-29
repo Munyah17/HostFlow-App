@@ -29,6 +29,8 @@ final class NotificationService
         'overdue_reminder' => 'Overdue: invoice {invoice_number}',
         'service_suspended' => 'Service suspended: {domain}',
         'service_reactivated' => 'Service reactivated: {domain}',
+        'deletion_warning' => 'Final warning: {domain} will be permanently deleted on {delete_date}',
+        'service_terminated' => 'Your hosting for {domain} has been deleted',
         'domain_registered' => 'Your domain {domain} is now active',
         'domain_renewed' => 'Domain renewed: {domain} until {expiry_date}',
         'domain_renewal_reminder' => 'Domain renewal: {domain} expires on {expiry_date}',

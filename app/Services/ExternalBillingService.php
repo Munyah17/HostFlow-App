@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace App\Services;
 
 /**
- * Out-house billing: subscriptions for services hosted outside HostFlow's control
+ * External services: billing for services hosted outside HostFlow's control
  * (client apps built before HostFlow, hosting managed elsewhere). An 'external'
  * service rides the full billing machinery — renewal invoices, due/overdue
  * reminders, local auto-suspension, reactivation on payment, online and manual
  * payments — but never touches a hosting provider: nothing is provisioned,
  * synced, suspended or terminated anywhere outside HostFlow's own database.
  */
-final class OuthouseService
+final class ExternalBillingService
 {
     /** The hidden umbrella plan every external service attaches to. */
     public static function plan(): array
@@ -25,7 +25,7 @@ final class OuthouseService
     }
 
     /**
-     * Register an out-house subscription. The service is born active — the hosting
+     * Register an external service subscription. The service is born active — the hosting
      * already exists elsewhere, so there is nothing to provision or pay for up front.
      * $nextDueDate is when the first/next billing period starts; the automation
      * generates the renewal invoice ahead of it per the usual settings.
@@ -51,7 +51,7 @@ final class OuthouseService
         }
         $dupe = db()->fetchColumn("SELECT COUNT(*) FROM services WHERE domain = ? AND type = 'external' AND status NOT IN ('terminated','cancelled')", [$domain]);
         if ($dupe) {
-            throw new \InvalidArgumentException("An out-house subscription for {$domain} already exists.");
+            throw new \InvalidArgumentException("An external service subscription for {$domain} already exists.");
         }
 
         $serviceId = db()->insert('services', [
@@ -74,7 +74,7 @@ final class OuthouseService
         if ($billNow) {
             $invoiceId = BillingService::generateRenewal($serviceId, true);
         }
-        audit('outhouse.created', 'service', $serviceId, ['domain' => $domain, 'price' => $price, 'cycle' => $cycle]);
+        audit('external.created', 'service', $serviceId, ['domain' => $domain, 'price' => $price, 'cycle' => $cycle]);
         return ['service_id' => $serviceId, 'invoice_id' => $invoiceId];
     }
 
@@ -98,7 +98,7 @@ final class OuthouseService
             'notes' => $notes !== '' ? $notes : null,
             'updated_at' => now(),
         ], 'id = :id', ['id' => $s['id']]);
-        audit('outhouse.updated', 'service', $serviceId, ['price' => $price, 'cycle' => $cycle]);
+        audit('external.updated', 'service', $serviceId, ['price' => $price, 'cycle' => $cycle]);
     }
 
     /**
@@ -111,7 +111,7 @@ final class OuthouseService
         $s = self::external($serviceId);
         $r = ProvisioningService::terminate((int) $s['id']);
         if ($r['success']) {
-            audit('outhouse.terminated', 'service', $serviceId, ['domain' => $s['domain']]);
+            audit('external.terminated', 'service', $serviceId, ['domain' => $s['domain']]);
         }
         return $r;
     }
@@ -127,12 +127,12 @@ final class OuthouseService
     {
         $s = db()->fetch("SELECT * FROM services WHERE id = ? AND type = 'external'", [$serviceId]);
         if (!$s) {
-            throw new \InvalidArgumentException('Out-house subscription not found.');
+            throw new \InvalidArgumentException('External service subscription not found.');
         }
         return $s;
     }
 
-    /** List all out-house subscriptions with customer and outstanding balance. */
+    /** List all external service subscriptions with customer and outstanding balance. */
     public static function all(): array
     {
         return db()->fetchAll(

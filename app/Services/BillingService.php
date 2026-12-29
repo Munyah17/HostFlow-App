@@ -49,11 +49,16 @@ final class BillingService
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+            // Universal billing calendar: the first invoice is prorated at the
+            // monthly-equivalent rate for the remainder of the signup month;
+            // full cycles bill from the 1st of the following month.
+            $prorated = BillingCycle::proratedAmount($price, $cycle, today());
+            $monthEnd = date('Y-m-t');
             $items = [[
                 'service_id' => $serviceId,
                 'item_type' => 'new_service',
-                'description' => sprintf('%s hosting — %s (%s)', $plan['name'], $domain, cycle_label($cycle)),
-                'unit_price' => $price,
+                'description' => sprintf('%s hosting — %s, %s to %s (prorated)', $plan['name'], $domain, date_fmt(today()), date_fmt($monthEnd)),
+                'unit_price' => $prorated,
             ]];
             if ((float) $plan['setup_fee'] > 0) {
                 $items[] = ['service_id' => $serviceId, 'item_type' => 'setup', 'description' => 'Setup fee — ' . $domain, 'unit_price' => (float) $plan['setup_fee']];
@@ -76,8 +81,11 @@ final class BillingService
             if (!$s || !in_array($s['status'], ['active', 'suspended'], true) || !$s['next_due_date']) {
                 return null;
             }
-            $windowEnd = date('Y-m-d', strtotime('+' . Settings::int('renewal_invoice_days') . ' days'));
-            if (!$force && $s['next_due_date'] > $windowEnd) {
+            // Invoices go out on the configured day (default 25th) of the month
+            // preceding the due date — the client has from then until month-end
+            // to pay before the due date on the 1st.
+            $windowOpens = BillingCycle::invoiceWindowOpens($s['next_due_date'], Settings::int('renewal_invoice_day'));
+            if (!$force && today() < $windowOpens) {
                 return null;
             }
             $existing = $db->fetchColumn(
@@ -89,7 +97,7 @@ final class BillingService
                 return (int) $existing;
             }
             $start = $s['next_due_date'];
-            $end = BillingCycle::addPeriod($start, $s['billing_cycle']);
+            $end = BillingCycle::alignedPeriodEnd($start, $s['billing_cycle']);
             $created = true;
             return InvoiceService::create((int) $s['customer_id'], [[
                 'service_id' => $serviceId,
@@ -214,7 +222,7 @@ final class BillingService
                         $db->update('services', [
                             'status' => 'provisioning',
                             'activation_date' => today(),
-                            'next_due_date' => BillingCycle::addPeriod(today(), $service['billing_cycle']),
+                            'next_due_date' => BillingCycle::activationDueDate(today()),
                             'updated_at' => now(),
                         ], 'id = :id', ['id' => $service['id']]);
                         $followUps[] = ['action' => 'provision', 'service_id' => (int) $service['id']];

@@ -7,12 +7,13 @@ namespace App\Services;
 /** Business metrics used by dashboards and reports. */
 final class ReportService
 {
-    public static function mrr(?string $type = null): float
+    public static function mrr(?string $type = null, bool $excludeExternal = false): float
     {
         // Monthly equivalent = price / months in cycle (mirrors BillingCycle::monthlyEquivalent).
         $sql = "SELECT COALESCE(SUM(price / CASE billing_cycle
                     WHEN 'quarterly' THEN 3 WHEN 'semiannual' THEN 6 WHEN 'annual' THEN 12 ELSE 1 END), 0)
-                FROM services WHERE status = 'active'" . ($type ? ' AND type = ?' : '');
+                FROM services WHERE status = 'active'" . ($type ? ' AND type = ?' : '')
+             . ($excludeExternal ? " AND type <> 'external'" : '');
         return round((float) db()->fetchColumn($sql, $type ? [$type] : []), 2);
     }
 

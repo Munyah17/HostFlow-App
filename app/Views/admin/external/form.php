@@ -1,11 +1,11 @@
 <?= view('components.heading', [
-    'title' => 'New out-house subscription',
+    'title' => 'New external service subscription',
     'subtitle' => 'Bill a client for hosting that lives outside HostFlow',
-    'actions' => '<a class="btn ghost" href="' . url('/outhouse') . '">Out-house billing</a>',
+    'actions' => '<a class="btn ghost" href="' . url('/external') . '">External services</a>',
 ], null) ?>
 
 <div class="card card-narrow">
-  <form method="post" action="<?= url('/outhouse/create') ?>">
+  <form method="post" action="<?= url('/external/create') ?>">
     <?= csrf_field() ?>
     <label class="field"><span>Customer *</span>
       <select name="customer_id" required>
@@ -49,7 +49,7 @@
     </label>
     <div class="actions">
       <button class="btn primary" type="submit">Create subscription</button>
-      <a class="btn ghost" href="<?= url('/outhouse') ?>">Cancel</a>
+      <a class="btn ghost" href="<?= url('/external') ?>">Cancel</a>
     </div>
   </form>
 </div>

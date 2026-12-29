@@ -23,6 +23,8 @@ final class AutomationService
         'renewal_reminders' => 'Send renewal reminders',
         'overdue_reminders' => 'Send overdue reminders',
         'suspend_overdue' => 'Suspend overdue services',
+        'deletion_warnings' => 'Send deletion warnings',
+        'auto_terminate' => 'Delete accounts after final deadline',
         'flag_termination' => 'Flag services for termination review',
         'retry_provisioning' => 'Provision paid services / retry failures',
         'apply_pending_changes' => 'Apply paid plan changes',
@@ -134,7 +136,9 @@ final class AutomationService
         if (!Settings::bool('auto_invoice_enabled')) {
             return 0;
         }
-        $windowEnd = date('Y-m-d', strtotime('+' . Settings::int('renewal_invoice_days') . ' days'));
+        // Overestimating pre-filter — generateRenewal re-checks the exact
+        // 25th-of-preceding-month window for each service before invoicing.
+        $windowEnd = date('Y-m-d', strtotime('+10 days'));
         $services = db()->fetchAll("SELECT id FROM services WHERE status IN ('active','suspended') AND next_due_date IS NOT NULL AND next_due_date <= ?", [$windowEnd]);
         $count = 0;
         foreach ($services as $s) {
@@ -202,7 +206,15 @@ final class AutomationService
             $over = (int) ((strtotime(today()) - strtotime($inv['due_date'])) / 86400);
             foreach ($days as $threshold) {
                 if ($over >= $threshold) {
-                    $data = $this->invoiceData($inv) + ['suspend_date' => Settings::bool('auto_suspend_enabled') ? date_fmt(date('Y-m-d', strtotime($inv['due_date'] . " +{$grace} days"))) : ''];
+                    // Suspension only threatens HostFlow-managed services; external
+                    // (billing-only) services are never suspended or deleted, so their
+                    // reminders must not say otherwise.
+                    $managed = (int) db()->fetchColumn(
+                        "SELECT COUNT(*) FROM invoice_items ii JOIN services s ON s.id = ii.service_id WHERE ii.invoice_id = ? AND s.type <> 'external'",
+                        [$inv['id']]
+                    );
+                    $suspendDate = Settings::bool('auto_suspend_enabled') && $managed > 0 ? date_fmt(date('Y-m-d', strtotime($inv['due_date'] . " +{$grace} days"))) : '';
+                    $data = $this->invoiceData($inv) + ['suspend_date' => $suspendDate];
                     $sent += NotificationService::notifyCustomer((int) $inv['customer_id'], 'overdue_reminder', $data, "overdue_reminder:{$inv['id']}:{$threshold}");
                     break;
                 }
@@ -216,12 +228,14 @@ final class AutomationService
         if (!Settings::bool('auto_suspend_enabled')) {
             return 0;
         }
+        // Grace of 4 days past the (universally 1st-of-month) due date means the 5th.
+        // External services are never touched — they are billing-only.
         $cutoff = date('Y-m-d', strtotime('-' . Settings::int('suspend_grace_days') . ' days'));
         $rows = db()->fetchAll(
             "SELECT DISTINCT s.id, i.number FROM services s
              JOIN invoice_items ii ON ii.service_id = s.id AND ii.item_type = 'renewal'
              JOIN invoices i ON i.id = ii.invoice_id
-             WHERE s.status = 'active' AND i.status = 'overdue' AND i.due_date <= ?",
+             WHERE s.status = 'active' AND s.type <> 'external' AND i.status = 'overdue' AND i.due_date <= ?",
             [$cutoff]
         );
         $count = 0;
@@ -234,6 +248,109 @@ final class AutomationService
             $r['success'] ? $count++ : $this->fail();
         }
         return $count;
+    }
+
+    /**
+     * Day-10 deletion warnings: the client is told exactly when their account
+     * and all its data will be permanently deleted, and that deletion cannot
+     * be undone. Only fires while the invoice is genuinely still unpaid —
+     * a payment at any point stops the warning and everything after it.
+     */
+    private function deletionWarnings(): int
+    {
+        if (!Settings::bool('deletion_warning_enabled')) {
+            return 0;
+        }
+        $cutoff = date('Y-m-d', strtotime('-' . Settings::int('deletion_warning_days') . ' days'));
+        $rows = db()->fetchAll(
+            "SELECT DISTINCT s.id, s.domain, s.customer_id, i.id AS invoice_id, i.number, i.total, i.amount_paid, i.due_date
+             FROM services s
+             JOIN invoice_items ii ON ii.service_id = s.id AND ii.item_type = 'renewal'
+             JOIN invoices i ON i.id = ii.invoice_id
+             WHERE s.status = 'suspended' AND s.suspension_type = 'billing' AND s.type <> 'external'
+               AND i.status IN ('pending','overdue') AND i.due_date <= ?",
+            [$cutoff]
+        );
+        $sent = 0;
+        foreach ($rows as $row) {
+            // Re-verify at execution time: anything paid since the list was built exempts them.
+            if (!BillingService::hasBlockingOverdue((int) $row['id'])) {
+                continue;
+            }
+            $deleteDate = date('Y-m-d', strtotime($row['due_date'] . ' +' . Settings::int('deletion_days') . ' days'));
+            $balance = round((float) $row['total'] - (float) $row['amount_paid'], 2);
+            $sent += NotificationService::notifyCustomer((int) $row['customer_id'], 'deletion_warning', [
+                'domain' => $row['domain'],
+                'invoice_number' => $row['number'],
+                'amount' => money($balance),
+                'delete_date' => date_fmt($deleteDate),
+                'invoice_url' => absolute_url('/client/invoices/' . $row['invoice_id']),
+            ], 'deletion_warning:' . $row['invoice_id']);
+        }
+        return $sent;
+    }
+
+    /**
+     * Day-12 automatic termination: full deletion, including the account on the
+     * server — irreversible. Every candidate is re-verified immediately before
+     * termination: any payment (even moments earlier), or a payment still being
+     * confirmed by the gateway, exempts the service completely for that period.
+     */
+    private function autoTerminate(): int
+    {
+        if (!Settings::bool('auto_delete_enabled')) {
+            return 0;
+        }
+        $cutoff = date('Y-m-d', strtotime('-' . Settings::int('deletion_days') . ' days'));
+        $rows = db()->fetchAll(
+            "SELECT DISTINCT s.id, s.domain, s.customer_id FROM services s
+             JOIN invoice_items ii ON ii.service_id = s.id AND ii.item_type = 'renewal'
+             JOIN invoices i ON i.id = ii.invoice_id
+             WHERE s.status = 'suspended' AND s.suspension_type = 'billing' AND s.type <> 'external'
+               AND i.status IN ('pending','overdue') AND i.due_date <= ?",
+            [$cutoff]
+        );
+        $terminated = [];
+        foreach ($rows as $row) {
+            $id = (int) $row['id'];
+            // Re-verify unpaid status at execution time — payment halts the pipeline.
+            if (!BillingService::hasBlockingOverdue($id)) {
+                continue;
+            }
+            // A payment still being confirmed by the gateway is treated as paid for safety.
+            $inFlight = (int) db()->fetchColumn(
+                "SELECT COUNT(*) FROM payments p JOIN invoices i ON i.id = p.invoice_id
+                 JOIN invoice_items ii ON ii.invoice_id = i.id
+                 WHERE ii.service_id = ? AND ii.item_type = 'renewal' AND p.status = 'pending' AND p.gateway <> 'manual'
+                   AND i.status IN ('pending','overdue')",
+                [$id]
+            );
+            if ($inFlight > 0) {
+                AutomationLog::record('auto_terminate', 'skipped_payment_in_flight', 'info', "Termination skipped — an online payment is awaiting gateway confirmation", 'service', $id);
+                continue;
+            }
+            $r = ProvisioningService::terminate($id);
+            if ($r['success']) {
+                $terminated[] = $row['domain'];
+                AutomationLog::record('auto_terminate', 'terminated', 'success', "{$row['domain']} permanently deleted after non-payment (invoice unpaid past day " . Settings::int('deletion_days') . ')', 'service', $id);
+                NotificationService::notifyCustomer((int) $row['customer_id'], 'service_terminated', [
+                    'domain' => $row['domain'],
+                ], 'service_terminated:' . $id);
+            } else {
+                $this->fail();
+                AutomationLog::record('auto_terminate', 'terminate', 'failed', $r['message'], 'service', $id);
+                // Deletion is the point of no return — staff must know when it can't complete.
+                NotificationService::alertStaff(
+                    'Automatic deletion failed for ' . $row['domain'],
+                    "Service #{$id} ({$row['domain']}) passed the final non-payment deadline but HostFlow could not complete deletion: {$r['message']}\n\nThe system retries automatically; if the server already removed this account, terminate it manually in HostFlow.",
+                    'auto_terminate_failed:' . $id . ':' . today()
+                );
+            }
+        }
+        if ($terminated) {
+            NotificationService::alertStaff('Accounts permanently deleted after non-payment', implode("\n", $terminated), 'auto_terminated:' . today());
+        }
+        return count($terminated);
     }
 
     private function flagTermination(): int
