@@ -52,18 +52,17 @@ final class BillingService
             // Universal billing calendar: the first invoice is prorated at the
             // monthly-equivalent rate for the remainder of the signup month;
             // full cycles bill from the 1st of the following month.
-            // Late-month signups (within the last days of the month, or once the
-            // renewal window is already open) go straight into the first full cycle:
-            // the handful of remaining days is free rather than a tiny prorated
-            // invoice followed within days by a full one. The paid-through
-            // date rides on the item's period_end so activation aligns the due
-            // date no matter when payment arrives.
+            // Once renewal invoices for that 1st are already going out (the
+            // window opened on renewal_invoice_day), new signups join that cycle
+            // directly instead: the invoice is the full first cycle and the few
+            // remaining days are free — never a tiny prorated invoice followed
+            // within days by a full one. The paid-through date rides on the
+            // item's period_end so activation aligns the due date no matter when
+            // payment arrives.
             $prorated = BillingCycle::proratedAmount($price, $cycle, today());
             $monthEnd = date('Y-m-t');
             $firstOfNext = BillingCycle::firstOfNextMonth(today());
-            $daysLeft = (int) date('t') - (int) date('j') + 1;
-            $windowOpen = today() >= BillingCycle::invoiceWindowOpens($firstOfNext, Settings::int('renewal_invoice_day'));
-            $merged = $daysLeft <= Settings::int('signup_merge_days') || $windowOpen;
+            $merged = today() >= BillingCycle::invoiceWindowOpens($firstOfNext, Settings::int('renewal_invoice_day'));
             if ($merged) {
                 // Late-month signups (25th onward, or the merge threshold): the few
                 // remaining days are free — the client pays only the full first cycle,
