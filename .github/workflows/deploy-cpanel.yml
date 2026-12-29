@@ -7,6 +7,7 @@
 #   FTP_USERNAME      e.g. hostflow@globalspaceweb.co.zw or your cPanel user
 #   FTP_PASSWORD      the FTP or cPanel password
 #   APP_URL           https://your-domain.co.zw (the public app URL)
+#   FTP_REMOTE_DIR    optional path to the install directory when the FTP login starts elsewhere
 #   DEPLOY_HOOK_TOKEN optional legacy fallback; each run also uploads a one-time deploy token
 #
 # In cPanel create an FTP account pointed at the app's install directory
@@ -92,12 +93,36 @@ jobs:
           FTP_HOST: ${{ secrets.FTP_SERVER }}
           FTP_USER: ${{ secrets.FTP_USERNAME }}
           FTP_PASS: ${{ secrets.FTP_PASSWORD }}
+          FTP_REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR }}
         run: |
           set -euo pipefail
           nonce=$(openssl rand -hex 32)
           echo "::add-mask::$nonce"
           echo "DEPLOY_NONCE=$nonce" >> "$GITHUB_ENV"
           printf '%s' "$nonce" > "$RUNNER_TEMP/deploy-auth"
+
+          probe_remote_dir() {
+            local candidate="$1"
+            lftp -u "$FTP_USER,$FTP_PASS" -e "set ftp:ssl-allow no; set cmd:fail-exit yes; set net:timeout 20; set net:max-retries 2; cd '$candidate'; ls .env; ls app; ls public; bye" "ftp://$FTP_HOST" >/dev/null 2>&1
+          }
+          candidates=()
+          if [ -n "${FTP_REMOTE_DIR:-}" ]; then
+            candidates+=("$FTP_REMOTE_DIR")
+          fi
+          candidates+=(. admin.globalspaceweb.co.zw public_html/admin.globalspaceweb.co.zw public_html/admin admin globalspaceweb.co.zw public_html hostflow public_html/hostflow domains/admin.globalspaceweb.co.zw)
+          remote_dir=""
+          for candidate in "${candidates[@]}"; do
+            if probe_remote_dir "$candidate"; then
+              remote_dir="$candidate"
+              echo "Found the live HostFlow installation over FTP (relative path: $candidate)."
+              break
+            fi
+          done
+          if [ -z "$remote_dir" ]; then
+            echo "Could not locate the live HostFlow installation over FTP. Set FTP_REMOTE_DIR to the directory containing .env, app/, and public/."
+            exit 1
+          fi
+
           remote_archive="storage/deploy-incoming-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz"
           lftp <<EOF
           set ftp:ssl-allow no
@@ -107,6 +132,7 @@ jobs:
           set net:reconnect-interval-base 5
           set net:reconnect-interval-multiplier 1.5
           open -u $FTP_USER,$FTP_PASS ftp://$FTP_HOST
+          cd "$remote_dir"
           mkdir -fp storage app/Services public
           put -c $RUNNER_TEMP/hostflow-deploy.tar.gz -o "$remote_archive"
           rm -f storage/deploy-incoming.tar.gz || echo No previous release archive to replace
