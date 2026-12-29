@@ -1,8 +1,8 @@
 <?php
 use App\Core\Auth;
 
-$typeLabels = ['web' => 'Web hosting', 'nodejs' => 'Node.js hosting', 'email' => 'Email hosting', 'vps' => 'VPS', 'app' => 'App hosting'];
-$typeListUrls = ['web' => '/hosting', 'nodejs' => '/nodejs', 'email' => '/email-hosting', 'vps' => '/vps', 'app' => '/app-hosting'];
+$typeLabels = ['web' => 'Web hosting', 'nodejs' => 'Node.js hosting', 'email' => 'Email hosting', 'vps' => 'VPS', 'app' => 'App hosting', 'external' => 'Out-house'];
+$typeListUrls = ['web' => '/hosting', 'nodejs' => '/nodejs', 'email' => '/email-hosting', 'vps' => '/vps', 'app' => '/app-hosting', 'external' => '/outhouse'];
 $active = $s['status'] === 'active';
 $suspended = $s['status'] === 'suspended';
 $awaiting = in_array($s['status'], ['provisioning', 'provisioning_failed'], true);
@@ -91,7 +91,7 @@ $isVps = $s['type'] === 'vps';
     </details>
     <?php endif; ?>
 
-    <?php if (!$s['provider_username'] && $providers && !$isVps): ?>
+    <?php if (!$s['provider_username'] && $providers && !$isVps && $s['type'] !== 'external'): ?>
     <details class="fold mt-14">
       <summary>Link an existing server account</summary>
       <form method="post" action="<?= url('/hosting/' . $s['id'] . '/link') ?>" class="inline-form mt-10">

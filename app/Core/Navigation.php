@@ -37,6 +37,7 @@ final class Navigation
             // Staff — Billing
             ['label' => 'Invoices', 'url' => '/billing/invoices', 'icon' => 'invoices', 'section' => 'Billing', 'roles' => [self::S, self::A], 'order' => 60],
             ['label' => 'Payments', 'url' => '/payments', 'icon' => 'payments', 'section' => 'Billing', 'roles' => [self::S, self::A], 'order' => 70],
+            ['label' => 'Out-house', 'url' => '/outhouse', 'icon' => 'outhouse', 'section' => 'Billing', 'roles' => [self::S, self::A], 'order' => 94],
             ['label' => 'Expenses', 'url' => '/expenses', 'icon' => 'expenses', 'section' => 'Billing', 'roles' => [self::S, self::A], 'order' => 95],
             ['label' => 'Reports', 'url' => '/reports', 'icon' => 'reports', 'section' => 'Billing', 'roles' => [self::S, self::A], 'order' => 100],
             // Staff — System

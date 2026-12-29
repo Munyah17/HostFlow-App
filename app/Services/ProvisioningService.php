@@ -241,16 +241,20 @@ final class ProvisioningService
         if ($s['status'] !== 'active') {
             return self::result(false, 'Only active services can be suspended.');
         }
-        if ($s['type'] === 'vps') {
-            // VPS has no provider API — suspend locally and alert staff to act at the provider.
+        if ($s['type'] === 'vps' || $s['type'] === 'external') {
+            // No provider API — suspend locally and alert staff to act wherever the service lives.
+            $external = $s['type'] === 'external';
+            $label = $external ? 'Out-house service' : 'VPS';
             db()->update('services', [
                 'status' => 'suspended', 'suspension_reason' => $reason, 'suspension_type' => $type,
                 'suspended_at' => now(), 'provider_status' => 'suspended', 'last_error' => null, 'updated_at' => now(),
             ], 'id = :id', ['id' => $serviceId]);
-            self::log('suspend', $serviceId, true, "VPS suspended locally (manual provider action required): {$reason}", $automated);
-            NotificationService::alertStaff('VPS suspension needs manual action', "Service #{$serviceId} ({$s['domain']}, {$s['vps_ip']}) was suspended in HostFlow. Suspend it at your VPS provider.", 'vps_suspend:' . $serviceId . ':' . date('YmdHi'));
+            self::log('suspend', $serviceId, true, "{$label} suspended locally (no provider involved): {$reason}", $automated);
+            $where = $external ? 'wherever it is hosted' : 'at your VPS provider';
+            $detail = $external ? $s['domain'] : $s['domain'] . ', ' . $s['vps_ip'];
+            NotificationService::alertStaff("{$label} suspension needs manual action", "Service #{$serviceId} ({$detail}) was suspended in HostFlow. If enforcement is needed, act on the actual hosting {$where} — HostFlow cannot reach it.", 'ext_suspend:' . $serviceId . ':' . date('YmdHi'));
             NotificationService::notifyCustomer((int) $s['customer_id'], 'service_suspended', ['domain' => $s['domain'], 'reason' => $reason], 'service_suspended:' . $serviceId . ':' . date('YmdHi'));
-            return self::result(true, 'VPS marked suspended. Remember to suspend it at your VPS provider.');
+            return self::result(true, $label . ' marked suspended in HostFlow. Nothing was changed ' . $where . '.');
         }
         try {
             if (!$s['provider_username']) {
@@ -283,15 +287,19 @@ final class ProvisioningService
         if ($automated && $s['suspension_type'] !== 'billing') {
             return self::result(false, 'Service was suspended manually; automatic reactivation is not allowed.');
         }
-        if ($s['type'] === 'vps') {
+        if ($s['type'] === 'vps' || $s['type'] === 'external') {
+            $external = $s['type'] === 'external';
+            $label = $external ? 'Out-house service' : 'VPS';
             db()->update('services', [
                 'status' => 'active', 'suspension_reason' => null, 'suspension_type' => null, 'suspended_at' => null,
                 'termination_flagged_at' => null, 'provider_status' => 'active', 'last_error' => null, 'updated_at' => now(),
             ], 'id = :id', ['id' => $serviceId]);
-            self::log('unsuspend', $serviceId, true, 'VPS reactivated locally (manual provider action may be required)', $automated);
-            NotificationService::alertStaff('VPS reactivation needs manual action', "Service #{$serviceId} ({$s['domain']}, {$s['vps_ip']}) was reactivated in HostFlow. Unsuspend it at your VPS provider if needed.", 'vps_unsuspend:' . $serviceId . ':' . date('YmdHi'));
+            self::log('unsuspend', $serviceId, true, $label . ' reactivated locally (no provider involved)', $automated);
+            if (!$external) {
+                NotificationService::alertStaff('VPS reactivation needs manual action', "Service #{$serviceId} ({$s['domain']}, {$s['vps_ip']}) was reactivated in HostFlow. Unsuspend it at your VPS provider if needed.", 'vps_unsuspend:' . $serviceId . ':' . date('YmdHi'));
+            }
             NotificationService::notifyCustomer((int) $s['customer_id'], 'service_reactivated', ['domain' => $s['domain']], 'service_reactivated:' . $serviceId . ':' . date('YmdHi'));
-            return self::result(true, 'VPS marked active. Unsuspend it at your VPS provider if needed.');
+            return self::result(true, $label . ' marked active in HostFlow.');
         }
         try {
             $r = self::provider($s)->unsuspendAccount((string) $s['provider_username']);

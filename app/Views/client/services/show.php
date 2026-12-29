@@ -1,10 +1,11 @@
 <?php
-$typeLabels = ['web' => 'Web hosting', 'nodejs' => 'Node.js hosting', 'email' => 'Email hosting', 'vps' => 'VPS', 'app' => 'App hosting'];
+$typeLabels = ['web' => 'Web hosting', 'nodejs' => 'Node.js hosting', 'email' => 'Email hosting', 'vps' => 'VPS', 'app' => 'App hosting', 'external' => 'Web hosting'];
 $isVps = $s['type'] === 'vps';
 $isApp = $s['type'] === 'app';
+$isExternal = $s['type'] === 'external';
 $active = $s['status'] === 'active';
 $actions = '';
-if ($active && !$isVps && !$isApp) {
+if ($active && !$isVps && !$isApp && !$isExternal) {
     $actions = '<form method="post" action="' . url('/client/services/' . $s['id'] . '/login') . '" class="inline" target="_blank">' . csrf_field() . '<button class="btn primary">' . ($s['type'] === 'email' ? 'Open webmail' : 'Open control panel') . '</button></form>';
 }
 $actions .= '<a class="btn ghost" href="' . url($s['type'] === 'email' ? '/client/email' : ($isApp ? '/client/apps' : ($isVps ? '/client/vps' : ($s['type'] === 'nodejs' ? '/client/nodejs' : '/client/services')))) . '">All services</a>';
@@ -82,7 +83,7 @@ $actions .= '<a class="btn ghost" href="' . url($s['type'] === 'email' ? '/clien
       <?php if ($active || $s['status'] === 'suspended'): ?>
         <form method="post" action="<?= url('/client/services/' . $s['id'] . '/renew') ?>" class="inline" data-confirm="Generate a renewal invoice for the next <?= e(strtolower(cycle_label($s['billing_cycle']))) ?> period?" data-confirm-style="primary"><?= csrf_field() ?><button class="btn primary">Renew now</button></form>
       <?php endif; ?>
-      <?php if ($active && !$isVps && !$isApp): ?>
+      <?php if ($active && !$isVps && !$isApp && !$isExternal): ?>
         <form method="post" action="<?= url('/client/services/' . $s['id'] . '/login') ?>" class="inline" target="_blank"><?= csrf_field() ?><button class="btn ghost"><?= $s['type'] === 'email' ? 'Webmail' : 'Control panel' ?></button></form>
       <?php endif; ?>
     </div>

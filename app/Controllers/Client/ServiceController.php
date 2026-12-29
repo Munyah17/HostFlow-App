@@ -41,16 +41,20 @@ final class ServiceController extends Controller
 
     private function listing(string $type, string $title): string
     {
+        // 'web' is the client's main services list — out-house (externally hosted)
+        // subscriptions belong there too, since from the client's side they are just hosting.
+        $types = $type === 'web' ? ['web', 'external'] : [$type];
+        $placeholders = implode(',', array_fill(0, count($types), '?'));
         $services = db()->fetchAll(
             "SELECT s.*, p.name AS plan_name FROM services s JOIN hosting_plans p ON p.id = s.plan_id
-             WHERE s.customer_id = ? AND s.type = ? AND s.status NOT IN ('terminated','cancelled') ORDER BY s.domain",
-            [Auth::customerId(), $type]
+             WHERE s.customer_id = ? AND s.type IN ({$placeholders}) AND s.status NOT IN ('terminated','cancelled') ORDER BY s.domain",
+            [Auth::customerId(), ...$types]
         );
         $stats = db()->fetch(
             "SELECT SUM(status = 'active') AS active, SUM(status = 'suspended') AS suspended,
                     SUM(status IN ('provisioning','provisioning_failed','pending_payment')) AS pending
-             FROM services WHERE customer_id = ? AND type = ? AND status NOT IN ('terminated','cancelled')",
-            [Auth::customerId(), $type]
+             FROM services WHERE customer_id = ? AND type IN ({$placeholders}) AND status NOT IN ('terminated','cancelled')",
+            [Auth::customerId(), ...$types]
         );
         return $this->view('client.services.index', compact('services', 'stats') + ['title' => $title, 'type' => $type]);
     }
