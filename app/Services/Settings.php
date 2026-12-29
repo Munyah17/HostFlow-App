@@ -46,6 +46,7 @@ final class Settings
         'auto_suspend_enabled' => '1',
         'suspend_grace_days' => '4',
         'renewal_invoice_day' => '25',
+        'signup_merge_days' => '5',
         'deletion_warning_enabled' => '1',
         'deletion_warning_days' => '9',
         'deletion_days' => '11',

@@ -52,13 +52,39 @@ final class BillingService
             // Universal billing calendar: the first invoice is prorated at the
             // monthly-equivalent rate for the remainder of the signup month;
             // full cycles bill from the 1st of the following month.
+            // Late-month signups (within the last days of the month, or once the
+            // renewal window is already open) merge the prorated remainder and
+            // the first full cycle into one invoice — the client never receives
+            // a tiny invoice followed within days by a full one. The paid-through
+            // date rides on the item's period_end so activation aligns the due
+            // date no matter when payment arrives.
             $prorated = BillingCycle::proratedAmount($price, $cycle, today());
             $monthEnd = date('Y-m-t');
+            $firstOfNext = BillingCycle::firstOfNextMonth(today());
+            $daysLeft = (int) date('t') - (int) date('j') + 1;
+            $windowOpen = today() >= BillingCycle::invoiceWindowOpens($firstOfNext, Settings::int('renewal_invoice_day'));
+            $merged = $daysLeft <= Settings::int('signup_merge_days') || $windowOpen;
+            if ($merged) {
+                $paidThrough = BillingCycle::alignedPeriodEnd($firstOfNext, $cycle);
+                $cycleEnd = date('Y-m-d', strtotime($paidThrough . ' -1 day'));
+                $unitPrice = round($prorated + $price, 2);
+                $description = sprintf(
+                    '%s hosting — %s, %s to %s (prorated) + first %s %s to %s',
+                    $plan['name'], $domain, date_fmt(today()), date_fmt($monthEnd),
+                    lcfirst((string) cycle_label($cycle)), date_fmt($firstOfNext), date_fmt($cycleEnd)
+                );
+            } else {
+                $paidThrough = $firstOfNext;
+                $unitPrice = $prorated;
+                $description = sprintf('%s hosting — %s, %s to %s (prorated)', $plan['name'], $domain, date_fmt(today()), date_fmt($monthEnd));
+            }
             $items = [[
                 'service_id' => $serviceId,
                 'item_type' => 'new_service',
-                'description' => sprintf('%s hosting — %s, %s to %s (prorated)', $plan['name'], $domain, date_fmt(today()), date_fmt($monthEnd)),
-                'unit_price' => $prorated,
+                'description' => $description,
+                'unit_price' => $unitPrice,
+                'period_start' => today(),
+                'period_end' => $paidThrough,
             ]];
             if ((float) $plan['setup_fee'] > 0) {
                 $items[] = ['service_id' => $serviceId, 'item_type' => 'setup', 'description' => 'Setup fee — ' . $domain, 'unit_price' => (float) $plan['setup_fee']];
@@ -222,7 +248,10 @@ final class BillingService
                         $db->update('services', [
                             'status' => 'provisioning',
                             'activation_date' => today(),
-                            'next_due_date' => BillingCycle::activationDueDate(today()),
+                            // The invoice defines what was paid for: period_end is the
+                            // paid-through date fixed at order time (end of signup month,
+                            // or end of the first full cycle for merged late-month signups).
+                            'next_due_date' => $item['period_end'] ?: BillingCycle::activationDueDate(today()),
                             'updated_at' => now(),
                         ], 'id = :id', ['id' => $service['id']]);
                         $followUps[] = ['action' => 'provision', 'service_id' => (int) $service['id']];
