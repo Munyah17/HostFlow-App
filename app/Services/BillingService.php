@@ -53,9 +53,9 @@ final class BillingService
             // monthly-equivalent rate for the remainder of the signup month;
             // full cycles bill from the 1st of the following month.
             // Late-month signups (within the last days of the month, or once the
-            // renewal window is already open) merge the prorated remainder and
-            // the first full cycle into one invoice — the client never receives
-            // a tiny invoice followed within days by a full one. The paid-through
+            // renewal window is already open) go straight into the first full cycle:
+            // the handful of remaining days is free rather than a tiny prorated
+            // invoice followed within days by a full one. The paid-through
             // date rides on the item's period_end so activation aligns the due
             // date no matter when payment arrives.
             $prorated = BillingCycle::proratedAmount($price, $cycle, today());
@@ -65,13 +65,17 @@ final class BillingService
             $windowOpen = today() >= BillingCycle::invoiceWindowOpens($firstOfNext, Settings::int('renewal_invoice_day'));
             $merged = $daysLeft <= Settings::int('signup_merge_days') || $windowOpen;
             if ($merged) {
+                // Late-month signups (25th onward, or the merge threshold): the few
+                // remaining days are free — the client pays only the full first cycle,
+                // since renewal invoices are already out or imminent.
                 $paidThrough = BillingCycle::alignedPeriodEnd($firstOfNext, $cycle);
                 $cycleEnd = date('Y-m-d', strtotime($paidThrough . ' -1 day'));
-                $unitPrice = round($prorated + $price, 2);
+                $unitPrice = $price;
                 $description = sprintf(
-                    '%s hosting — %s, %s to %s (prorated) + first %s %s to %s',
-                    $plan['name'], $domain, date_fmt(today()), date_fmt($monthEnd),
-                    lcfirst((string) cycle_label($cycle)), date_fmt($firstOfNext), date_fmt($cycleEnd)
+                    '%s hosting — %s, first %s %s to %s (%s to %s free)',
+                    $plan['name'], $domain,
+                    lcfirst((string) cycle_label($cycle)), date_fmt($firstOfNext), date_fmt($cycleEnd),
+                    date_fmt(today()), date_fmt($monthEnd)
                 );
             } else {
                 $paidThrough = $firstOfNext;
