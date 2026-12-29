@@ -53,7 +53,7 @@ $isVps = $s['type'] === 'vps';
       <?php if ($active && $s['provider_username']): ?>
         <form method="post" action="<?= url('/hosting/' . $s['id'] . '/login') ?>" class="inline" target="_blank"><?= csrf_field() ?><button class="btn ghost">Log in to panel</button></form>
       <?php endif; ?>
-      <?php if ($active): ?>
+      <?php if ($active && $s['type'] !== 'external'): ?>
         <form method="post" action="<?= url('/hosting/' . $s['id'] . '/suspend') ?>" class="inline" data-confirm="Suspend this account? Enter the reason below first." data-confirm-type="suspend" data-confirm-button="Suspend"><?= csrf_field() ?><input type="hidden" name="reason" value="Suspended by staff"><button class="btn danger">Suspend</button></form>
       <?php endif; ?>
       <details class="more-actions">

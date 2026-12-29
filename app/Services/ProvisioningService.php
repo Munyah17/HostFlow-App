@@ -238,23 +238,24 @@ final class ProvisioningService
     public static function suspend(int $serviceId, string $reason, string $type = 'manual', bool $automated = false): array
     {
         $s = self::service($serviceId);
+        if ($s['type'] === 'external') {
+            // External services are a billing ledger only — invoicing, reminders,
+            // collection. Suspension does not exist for them, in any form.
+            return self::result(false, 'External services are never suspended — they are billing records only.');
+        }
         if ($s['status'] !== 'active') {
             return self::result(false, 'Only active services can be suspended.');
         }
-        if ($s['type'] === 'vps' || $s['type'] === 'external') {
-            // No provider API — suspend locally and alert staff to act wherever the service lives.
-            $external = $s['type'] === 'external';
-            $label = $external ? 'External service' : 'VPS';
+        if ($s['type'] === 'vps') {
+            // No provider API — suspend locally and alert staff to act at the VPS provider.
             db()->update('services', [
                 'status' => 'suspended', 'suspension_reason' => $reason, 'suspension_type' => $type,
                 'suspended_at' => now(), 'provider_status' => 'suspended', 'last_error' => null, 'updated_at' => now(),
             ], 'id = :id', ['id' => $serviceId]);
-            self::log('suspend', $serviceId, true, "{$label} suspended locally (no provider involved): {$reason}", $automated);
-            $where = $external ? 'wherever it is hosted' : 'at your VPS provider';
-            $detail = $external ? $s['domain'] : $s['domain'] . ', ' . $s['vps_ip'];
-            NotificationService::alertStaff("{$label} suspension needs manual action", "Service #{$serviceId} ({$detail}) was suspended in HostFlow. If enforcement is needed, act on the actual hosting {$where} — HostFlow cannot reach it.", 'ext_suspend:' . $serviceId . ':' . date('YmdHi'));
+            self::log('suspend', $serviceId, true, "VPS suspended locally (no provider involved): {$reason}", $automated);
+            NotificationService::alertStaff('VPS suspension needs manual action', "Service #{$serviceId} ({$s['domain']}, {$s['vps_ip']}) was suspended in HostFlow. If enforcement is needed, act at your VPS provider — HostFlow cannot reach it.", 'vps_suspend:' . $serviceId . ':' . date('YmdHi'));
             NotificationService::notifyCustomer((int) $s['customer_id'], 'service_suspended', ['domain' => $s['domain'], 'reason' => $reason], 'service_suspended:' . $serviceId . ':' . date('YmdHi'));
-            return self::result(true, $label . ' marked suspended in HostFlow. Nothing was changed ' . $where . '.');
+            return self::result(true, 'VPS marked suspended in HostFlow. Nothing was changed at your VPS provider.');
         }
         try {
             if (!$s['provider_username']) {
